@@ -5,6 +5,7 @@ require('dotenv').config();
 const authRoutes = require('./auth/auth.routes');
 const sociosRoutes = require('./socios/socios.routes');
 const ingresosRoutes = require('./ingresos/ingresos.routes');
+const pagosRoutes = require('./pagos/pagos.routes');
 
 const app = express();
 
@@ -21,6 +22,7 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/ingresos', ingresosRoutes);
 app.use('/api/socios', sociosRoutes);
+app.use('/api/pagos', pagosRoutes);
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
