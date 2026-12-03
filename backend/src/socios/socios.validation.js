@@ -60,4 +60,30 @@ const validarActualizacionSocio = (id, data) => {
   return null;
 };
 
-module.exports = { validarDatosSocio, validarActualizacionSocio };
+const ESTADOS_SOCIO_VALIDOS = ['ACTIVO', 'INACTIVO'];
+
+const validarFiltrosListadoSocios = (query) => {
+  const { estado } = query || {};
+
+  if (estado !== undefined && String(estado).trim() !== '') {
+    const estadoNormalizado = String(estado).trim().toUpperCase();
+    if (!ESTADOS_SOCIO_VALIDOS.includes(estadoNormalizado)) {
+      return "El filtro de estado debe ser ACTIVO o INACTIVO.";
+    }
+  }
+
+  return null;
+};
+
+const validarIdSocio = (idParam) => {
+  const idNum = Number(idParam);
+  if (!Number.isInteger(idNum) || idNum <= 0) {
+    return "El ID del socio debe ser un número entero válido.";
+  }
+  return null;
+};
+
+module.exports = { validarDatosSocio, 
+  validarActualizacionSocio, 
+  validarFiltrosListadoSocios, 
+  validarIdSocio };

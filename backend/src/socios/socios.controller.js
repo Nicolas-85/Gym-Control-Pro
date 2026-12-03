@@ -1,5 +1,14 @@
-const { crearSocioService, darDeBajaSocioService, actualizarSocioService } = require('./socios.service');
-const { validarDatosSocio, validarActualizacionSocio } = require('./socios.validation');
+const { 
+  crearSocioService, 
+  darDeBajaSocioService, 
+  actualizarSocioService,
+  listarSociosService,
+  obtenerSocioPorIdService } = require('./socios.service');
+const { 
+  validarDatosSocio, 
+  validarActualizacionSocio, 
+  validarFiltrosListadoSocios, 
+  validarIdSocio } = require('./socios.validation');
 
 const registrarSocio = async (req, res) => {
   try {
@@ -68,8 +77,44 @@ const darDeBajaSocio = async (req, res)=>{
   }  
 };
 
+const listarSocios = async (req, res) => {
+  try {
+    const errorValidacion = validarFiltrosListadoSocios(req.query);
+    if (errorValidacion) {
+      return res.status(400).json({ error: errorValidacion });
+    }
+
+    const socios = await listarSociosService(req.query);
+    return res.status(200).json(socios);
+  } catch (error) {
+    console.error("Error al listar socios:", error);
+    return res.status(500).json({ error: "Error interno del servidor" });
+  }
+};
+
+const obtenerSocioPorId = async (req, res) => {
+  try {
+    const errorId = validarIdSocio(req.params.id);
+    if (errorId) {
+      return res.status(400).json({ error: errorId });
+    }
+
+    const socio = await obtenerSocioPorIdService(req.params.id);
+    if (!socio) {
+      return res.status(404).json({ error: "Socio no encontrado." });
+    }
+
+    return res.status(200).json(socio);
+  } catch (error) {
+    console.error("Error al obtener socio por ID:", error);
+    return res.status(500).json({ error: "Error interno del servidor" });
+  }
+};
+
 module.exports = {
   registrarSocio,
   darDeBajaSocio,
-  modificarSocio
+  modificarSocio,
+  listarSocios,
+  obtenerSocioPorId
 };
