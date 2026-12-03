@@ -101,8 +101,85 @@ const darDeBajaSocioService = async (id)=>{
   };
 };
 
+const obtenerHoyUTCHoraArgentina = () => {
+  const hoyStr = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(new Date());
+
+  const [anio, mes, dia] = hoyStr.split('-').map(Number);
+  return new Date(Date.UTC(anio, mes - 1, dia));
+};
+
+const calcularEstadoApto = (aptoFechaVencimiento) => {
+  if (!aptoFechaVencimiento) {
+    return "NO_PRESENTADO";
+  }
+
+  const hoyUTC = obtenerHoyUTCHoraArgentina();
+  const vencimientoUTC = new Date(aptoFechaVencimiento);
+
+  if (vencimientoUTC < hoyUTC) {
+    return "VENCIDO";
+  }
+
+  return "VIGENTE";
+};
+
+const listarSociosService = async (filtros) => {
+  const { nombre, documento, estado } = filtros || {};
+  const where = {};
+
+  if (nombre && String(nombre).trim().length > 0) {
+    const termino = String(nombre).trim();
+    where.OR = [
+      { nombre: { contains: termino, mode: 'insensitive' } },
+      { apellido: { contains: termino, mode: 'insensitive' } }
+    ];
+  }
+
+  if (documento && String(documento).trim().length > 0) {
+    where.documento = {
+      contains: String(documento).trim()
+    };
+  }
+
+  if (estado && String(estado).trim().length > 0) {
+    where.estado = String(estado).trim().toUpperCase();
+  }
+
+  const socios = await prisma.socio.findMany({
+    where,
+    orderBy: [
+      { apellido: 'asc' },
+      { nombre: 'asc' }
+    ]
+  });
+
+  return socios;
+};
+
+const obtenerSocioPorIdService = async (id) => {
+  const socio = await prisma.socio.findUnique({
+    where: { id: Number(id) }
+  });
+
+  if (!socio) {
+    return null;
+  }
+
+  return {
+    ...socio,
+    estadoApto: calcularEstadoApto(socio.aptoFechaVencimiento)
+  };
+};
+
 module.exports = { 
   crearSocioService, 
   darDeBajaSocioService,
-  actualizarSocioService 
+  actualizarSocioService,
+  listarSociosService, 
+  obtenerSocioPorIdService 
 };
