@@ -60,4 +60,18 @@ const validarDatosEgreso = (data) => {
   return null;
 };
 
-module.exports = { validarDatosEgreso };
+const validarDatosCierre = (data) => {
+  const { fecha } = data || {};
+
+  if (fecha === undefined || fecha === null || fecha === '') {
+    return null;
+  }
+
+  if (!esFechaValidaISO(fecha)) {
+    return "La fecha del cierre debe ser correcta y tener un formato válido (AAAA-MM-DD).";
+  }
+
+  return null;
+};
+
+module.exports = { validarDatosEgreso, validarDatosCierre };
