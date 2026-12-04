@@ -7,6 +7,7 @@ const sociosRoutes = require('./socios/socios.routes');
 const ingresosRoutes = require('./ingresos/ingresos.routes');
 const pagosRoutes = require('./pagos/pagos.routes');
 const cajaRoutes = require('./caja/caja.routes');
+const reportesRoutes = require('./reportes/reportes.routes');
 
 const app = express();
 
@@ -25,6 +26,7 @@ app.use('/api/ingresos', ingresosRoutes);
 app.use('/api/socios', sociosRoutes);
 app.use('/api/pagos', pagosRoutes);
 app.use('/api/caja', cajaRoutes);
+app.use('/api/reportes', reportesRoutes);
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
