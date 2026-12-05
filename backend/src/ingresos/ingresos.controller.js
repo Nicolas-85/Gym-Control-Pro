@@ -1,4 +1,4 @@
-const {registrarIngresoSocio} = require('./ingresos.service');
+const {registrarIngresoSocioService} = require('./ingresos.service');
 
 const registrarIngreso = async (req, res) => {
   try {
@@ -9,7 +9,7 @@ const registrarIngreso = async (req, res) => {
       return res.status(400).json({ error: 'El número de documento es obligatorio.' });
     }
 
-    const resultado = await registrarIngresoSocio(documento, usuarioId);
+    const resultado = await registrarIngresoSocioService(documento, usuarioId);
     return res.status(201).json(resultado);
   } catch (error){
     if (error.statusCode){

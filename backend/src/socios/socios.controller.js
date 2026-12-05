@@ -4,12 +4,14 @@ const {
   actualizarSocioService,
   listarSociosService,
   obtenerSocioPorIdService, 
-  reactivarSocioService } = require('./socios.service');
+  reactivarSocioService,
+  actualizarAptoFisicoService } = require('./socios.service');
 const { 
   validarDatosSocio, 
   validarActualizacionSocio, 
   validarFiltrosListadoSocios, 
-  validarIdSocio } = require('./socios.validation');
+  validarIdSocio,
+  validarDatosAptoFisico } = require('./socios.validation');
 
 const registrarSocio = async (req, res) => {
   try {
@@ -139,11 +141,37 @@ const reactivarSocio = async (req, res) => {
   }
 };
 
+const actualizarAptoFisico = async (req, res) => {
+  try {
+    const errorId = validarIdSocio(req.params.id);
+    if (errorId) {
+      return res.status(400).json({ error: errorId });
+    }
+
+    const errorValidacion = validarDatosAptoFisico(req.body);
+    if (errorValidacion) {
+      return res.status(400).json({ error: errorValidacion });
+    }
+
+    const socio = await actualizarAptoFisicoService(req.params.id, req.body);
+
+    return res.status(200).json({
+      mensaje: "Apto físico actualizado exitosamente",
+      socio
+    });
+  } catch (error) {
+    console.error("Error al actualizar apto físico:", error);
+    const status = error.status || 500;
+    return res.status(status).json({ error: error.message || "Error interno del servidor" });
+  }
+};
+
 module.exports = {
   registrarSocio,
   darDeBajaSocio,
   modificarSocio,
   listarSocios,
   obtenerSocioPorId, 
-  reactivarSocio
+  reactivarSocio,
+  actualizarAptoFisico
 };
