@@ -1,3 +1,7 @@
+const {esFechaValidaISO, obtenerHoyISOArgentina} = require('../utils/date.helper');
+
+const ESTADOS_SOCIO_VALIDOS = ['ACTIVO', 'INACTIVO'];
+
 const validarDatosSocio = (data) => {
   const { nombre, apellido, documento, telefono, email, fechaNacimiento } = data || {};
   
@@ -60,8 +64,6 @@ const validarActualizacionSocio = (id, data) => {
   return null;
 };
 
-const ESTADOS_SOCIO_VALIDOS = ['ACTIVO', 'INACTIVO'];
-
 const validarFiltrosListadoSocios = (query) => {
   const { estado } = query || {};
 
@@ -83,7 +85,35 @@ const validarIdSocio = (idParam) => {
   return null;
 };
 
-module.exports = { validarDatosSocio, 
+const validarDatosAptoFisico = (body) => {
+  const { aptoFechaPresentacion, aptoFechaVencimiento } = body || {};
+
+  if (!aptoFechaPresentacion || !aptoFechaVencimiento) {
+    return "Las fechas de presentación y vencimiento del apto físico son obligatorias.";
+  }
+
+  const presentacionStr = String(aptoFechaPresentacion).trim();
+  const vencimientoStr = String(aptoFechaVencimiento).trim();
+
+  if (!esFechaValidaISO(presentacionStr) || !esFechaValidaISO(vencimientoStr)) {
+    return "Las fechas del apto físico deben ser fechas válidas con formato AAAA-MM-DD.";
+  }
+
+  if (vencimientoStr <= presentacionStr) {
+    return "La fecha de vencimiento debe ser posterior a la fecha de presentación.";
+  }
+
+  const hoyStr = obtenerHoyISOArgentina();
+  if (vencimientoStr < hoyStr) {
+    return "No se puede registrar un apto físico ya vencido.";
+  }
+
+  return null;
+};
+
+module.exports = { 
+  validarDatosSocio, 
   validarActualizacionSocio, 
   validarFiltrosListadoSocios, 
-  validarIdSocio };
+  validarIdSocio,
+  validarDatosAptoFisico };

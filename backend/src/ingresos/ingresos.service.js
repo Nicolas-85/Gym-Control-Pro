@@ -1,7 +1,7 @@
 const prisma = require('../config/prisma');
-const { calcularEstadoCuota } = require('../utils/date.helper');
+const { calcularEstadoCuota, calcularEstadoApto } = require('../utils/date.helper');
 
-const registrarIngresoSocio = async (documento, usuarioId) => {
+const registrarIngresoSocioService = async (documento, usuarioId) => {
   const socio = await prisma.socio.findUnique({
     where: { documento: String(documento).trim() },
   });
@@ -16,6 +16,8 @@ const registrarIngresoSocio = async (documento, usuarioId) => {
     socio.fechaVencimientoCuota,
     socio.ultimaFrecuenciaPago
   );
+
+  const estadoApto = calcularEstadoApto(socio.aptoFechaVencimiento);
 
   await prisma.ingreso.create({
     data: {
@@ -35,6 +37,11 @@ const registrarIngresoSocio = async (documento, usuarioId) => {
   } else if (estadoCuotaCalculado === 'PROXIMO_A_VENCER') {
     avisos.push('Cuota próxima a vencer.');
   }
+  if(estadoApto === 'VENCIDO'){
+    avisos.push("Apto físico vencido")
+  }else if (estadoApto === 'NO_PRESENTADO'){
+    avisos.push("Apto físico no presentado")
+  }
 
   const mensaje =
     avisos.length === 0
@@ -46,8 +53,9 @@ const registrarIngresoSocio = async (documento, usuarioId) => {
     apellido: socio.apellido,
     estadoSocio: socio.estado,
     estadoCuota: estadoCuotaCalculado,
+    estadoApto: estadoApto,
     mensaje,
   };
 };
 
-module.exports = { registrarIngresoSocio };
+module.exports = { registrarIngresoSocioService };

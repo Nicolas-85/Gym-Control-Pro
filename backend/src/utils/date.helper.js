@@ -1,19 +1,36 @@
-function calcularEstadoCuota(fechaVencimientoCuota, ultimaFrecuenciaPago) {
-  if (!fechaVencimientoCuota) {
-    return 'VENCIDO';
-  }
-
-  // 1. Obtener la fecha de hoy en hora Argentina y anclarla a 00:00:00 UTC
-  const hoyStr = new Intl.DateTimeFormat('en-CA', {
+const obtenerHoyISOArgentina = () => {
+  return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Argentina/Buenos_Aires',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit'
   }).format(new Date());
-  const [anioHoy, mesHoy, diaHoy] = hoyStr.split('-').map(Number);
-  const hoyUTC = new Date(Date.UTC(anioHoy, mesHoy - 1, diaHoy));
+};
 
-  // 2. Extraer año, mes y día UTC de la fecha @db.Date de PostgreSQL sin corrimiento horario
+const obtenerHoyUTCArgentina = () => {
+  const [anioHoy, mesHoy, diaHoy] = obtenerHoyISOArgentina().split('-').map(Number);
+  return new Date(Date.UTC(anioHoy, mesHoy - 1, diaHoy));
+};
+
+const esFechaValidaISO = (fechaStr) => {
+  if (typeof fechaStr !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(fechaStr.trim())) {
+    return false;
+  }
+  const [anio, mes, dia] = fechaStr.trim().split('-').map(Number);
+  const fecha = new Date(Date.UTC(anio, mes - 1, dia));
+  return (
+    fecha.getUTCFullYear() === anio &&
+    fecha.getUTCMonth() === mes - 1 &&
+    fecha.getUTCDate() === dia
+  );
+};
+
+function calcularEstadoCuota(fechaVencimientoCuota, ultimaFrecuenciaPago) {
+  if (!fechaVencimientoCuota) {
+    return 'VENCIDO';
+  }
+
+  const hoyUTC = obtenerHoyUTCArgentina();
   const fechaRaw = new Date(fechaVencimientoCuota);
   const fechaVencUTC = new Date(
     Date.UTC(fechaRaw.getUTCFullYear(), fechaRaw.getUTCMonth(), fechaRaw.getUTCDate())
@@ -49,6 +66,35 @@ function calcularEstadoCuota(fechaVencimientoCuota, ultimaFrecuenciaPago) {
   }
 
   return 'VIGENTE';
-}
+};
 
-module.exports = { calcularEstadoCuota };
+function calcularEstadoApto(aptoFechaVencimiento) {
+  if (!aptoFechaVencimiento) {
+    return 'NO_PRESENTADO';
+  }
+
+  const hoyUTC = obtenerHoyUTCArgentina();
+  const fechaRaw = new Date(aptoFechaVencimiento);
+  const fechaVencUTC = new Date(
+    Date.UTC(fechaRaw.getUTCFullYear(), fechaRaw.getUTCMonth(), fechaRaw.getUTCDate())
+  );
+
+  if (fechaVencUTC < hoyUTC) {
+    return 'VENCIDO';
+  }
+
+  return 'VIGENTE';
+};
+
+const parsearFechaUTC = (fechaStr) => {
+  const [anio, mes, dia] = fechaStr.trim().split('-').map(Number);
+  return new Date(Date.UTC(anio, mes - 1, dia));
+};
+
+module.exports = { 
+  calcularEstadoCuota, 
+  calcularEstadoApto,
+  obtenerHoyISOArgentina,
+  esFechaValidaISO,
+  parsearFechaUTC
+ };
