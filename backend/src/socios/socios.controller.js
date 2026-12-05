@@ -3,7 +3,8 @@ const {
   darDeBajaSocioService, 
   actualizarSocioService,
   listarSociosService,
-  obtenerSocioPorIdService } = require('./socios.service');
+  obtenerSocioPorIdService, 
+  reactivarSocioService } = require('./socios.service');
 const { 
   validarDatosSocio, 
   validarActualizacionSocio, 
@@ -111,10 +112,38 @@ const obtenerSocioPorId = async (req, res) => {
   }
 };
 
+const reactivarSocio = async (req, res) => {
+  try {
+    const errorId = validarIdSocio(req.params.id);
+    if (errorId) {
+      return res.status(400).json({ error: errorId });
+    }
+
+    const resultado = await reactivarSocioService(req.params.id);
+
+    if (resultado.yaActivo) {
+      return res.status(200).json({
+        mensaje: "El socio ya se encuentra activo.",
+        socio: resultado.socio
+      });
+    }
+
+    return res.status(200).json({
+      mensaje: "Socio reactivado exitosamente",
+      socio: resultado.socio
+    });
+  } catch (error) {
+    console.error("Error al reactivar socio:", error);
+    const status = error.status || 500;
+    return res.status(status).json({ error: error.message || "Error interno del servidor" });
+  }
+};
+
 module.exports = {
   registrarSocio,
   darDeBajaSocio,
   modificarSocio,
   listarSocios,
-  obtenerSocioPorId
+  obtenerSocioPorId, 
+  reactivarSocio
 };

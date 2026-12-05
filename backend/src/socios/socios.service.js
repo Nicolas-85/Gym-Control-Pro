@@ -176,10 +176,42 @@ const obtenerSocioPorIdService = async (id) => {
   };
 };
 
+const reactivarSocioService = async (id) => {
+  const idNum = Number(id);
+
+  const socio = await prisma.socio.findUnique({
+    where: { id: idNum }
+  });
+
+  if (!socio) {
+    const error = new Error("Socio no encontrado.");
+    error.status = 404;
+    throw error;
+  }
+
+  if (socio.estado === 'ACTIVO') {
+    return {
+      yaActivo: true,
+      socio
+    };
+  }
+
+  const socioActualizado = await prisma.socio.update({
+    where: { id: idNum },
+    data: { estado: 'ACTIVO' }
+  });
+
+  return {
+    yaActivo: false,
+    socio: socioActualizado
+  };
+};
+
 module.exports = { 
   crearSocioService, 
   darDeBajaSocioService,
   actualizarSocioService,
   listarSociosService, 
-  obtenerSocioPorIdService 
+  obtenerSocioPorIdService, 
+  reactivarSocioService 
 };
