@@ -6,7 +6,8 @@ const {
     modificarSocio,
     listarSocios,
     obtenerSocioPorId, 
-    reactivarSocio } = require('./socios.controller');
+    reactivarSocio,
+    actualizarAptoFisico } = require('./socios.controller');
 
 const { verificarToken, requiereRol } = require('../auth/auth.middleware');
 
@@ -16,5 +17,6 @@ router.put('/:id', verificarToken, requiereRol('ADMIN'), modificarSocio);
 router.get('/', verificarToken, requiereRol('ADMIN'), listarSocios);
 router.get('/:id', verificarToken, requiereRol('ADMIN'), obtenerSocioPorId);
 router.patch('/:id/reactivar', verificarToken, requiereRol('ADMIN'), reactivarSocio);
+router.patch('/:id/apto', verificarToken, requiereRol('ADMIN'), actualizarAptoFisico);
 
 module.exports = router;

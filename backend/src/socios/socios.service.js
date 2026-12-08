@@ -1,3 +1,5 @@
+const {calcularEstadoApto, parsearFechaUTC} = require('../utils/date.helper');
+
 const prisma = require('../config/prisma');
 
 const crearSocioService = async (datosSocio, usuarioId) => {
@@ -101,33 +103,6 @@ const darDeBajaSocioService = async (id)=>{
   };
 };
 
-const obtenerHoyUTCHoraArgentina = () => {
-  const hoyStr = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Argentina/Buenos_Aires',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).format(new Date());
-
-  const [anio, mes, dia] = hoyStr.split('-').map(Number);
-  return new Date(Date.UTC(anio, mes - 1, dia));
-};
-
-const calcularEstadoApto = (aptoFechaVencimiento) => {
-  if (!aptoFechaVencimiento) {
-    return "NO_PRESENTADO";
-  }
-
-  const hoyUTC = obtenerHoyUTCHoraArgentina();
-  const vencimientoUTC = new Date(aptoFechaVencimiento);
-
-  if (vencimientoUTC < hoyUTC) {
-    return "VENCIDO";
-  }
-
-  return "VIGENTE";
-};
-
 const listarSociosService = async (filtros) => {
   const { nombre, documento, estado } = filtros || {};
   const where = {};
@@ -176,11 +151,11 @@ const obtenerSocioPorIdService = async (id) => {
   };
 };
 
-const reactivarSocioService = async (id) => {
-  const idNum = Number(id);
+const actualizarAptoFisicoService = async (id, datos) => {
+  const idSocio = Number(id);
 
   const socio = await prisma.socio.findUnique({
-    where: { id: idNum }
+    where: { id: idSocio }
   });
 
   if (!socio) {
@@ -189,21 +164,17 @@ const reactivarSocioService = async (id) => {
     throw error;
   }
 
-  if (socio.estado === 'ACTIVO') {
-    return {
-      yaActivo: true,
-      socio
-    };
-  }
-
   const socioActualizado = await prisma.socio.update({
-    where: { id: idNum },
-    data: { estado: 'ACTIVO' }
+    where: { id: idSocio },
+    data: {
+      aptoFechaPresentacion: parsearFechaUTC(datos.aptoFechaPresentacion),
+      aptoFechaVencimiento: parsearFechaUTC(datos.aptoFechaVencimiento)
+    }
   });
 
   return {
-    yaActivo: false,
-    socio: socioActualizado
+    ...socioActualizado,
+    estadoApto: calcularEstadoApto(socioActualizado.aptoFechaVencimiento)
   };
 };
 
@@ -212,6 +183,6 @@ module.exports = {
   darDeBajaSocioService,
   actualizarSocioService,
   listarSociosService, 
-  obtenerSocioPorIdService, 
-  reactivarSocioService 
+  obtenerSocioPorIdService,
+  actualizarAptoFisicoService
 };

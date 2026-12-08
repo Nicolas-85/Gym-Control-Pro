@@ -17,7 +17,7 @@ const validarConsultaIngresos = (req, res, next) => {
   if (desde !== undefined && desde !== '') {
     if (!esFechaValida(desde)) {
       return res.status(400).json({
-        error: 'El parámetro "desde" debe tener formato válido AAAA-MM-DD.',
+        error: "El parámetro 'Desde' debe tener formato válido AAAA-MM-DD.",
       });
     }
   }
@@ -25,14 +25,14 @@ const validarConsultaIngresos = (req, res, next) => {
   if (hasta !== undefined && hasta !== '') {
     if (!esFechaValida(hasta)) {
       return res.status(400).json({
-        error: 'El parámetro "hasta" debe tener formato válido AAAA-MM-DD.',
+        error: "El parámetro 'Hasta' debe tener formato válido AAAA-MM-DD.",
       });
     }
   }
 
   if (desde && hasta && desde > hasta) {
     return res.status(400).json({
-      error: 'La fecha "desde" no puede ser posterior a la fecha "hasta".',
+      error: "La fecha 'Desde' no puede ser posterior a la fecha 'Hasta'.",
     });
   }
 
@@ -40,7 +40,7 @@ const validarConsultaIngresos = (req, res, next) => {
     const idNumero = Number(socioId);
     if (!Number.isInteger(idNumero) || idNumero <= 0) {
       return res.status(400).json({
-        error: 'El parámetro "socioId" debe ser un número entero positivo.',
+        error: "El Id del socio debe ser un número entero positivo.",
       });
     }
   }
