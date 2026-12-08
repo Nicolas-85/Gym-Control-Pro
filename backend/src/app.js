@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const usuariosRoutes = require('./usuarios/usuarios.routes');
 require('dotenv').config();
 
 const authRoutes = require('./auth/auth.routes');
@@ -27,6 +28,7 @@ app.use('/api/socios', sociosRoutes);
 app.use('/api/pagos', pagosRoutes);
 app.use('/api/caja', cajaRoutes);
 app.use('/api/reportes', reportesRoutes);
+app.use('/api/usuarios', usuariosRoutes);
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
