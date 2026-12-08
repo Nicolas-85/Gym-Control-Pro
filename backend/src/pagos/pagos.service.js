@@ -145,4 +145,52 @@ const registrarPagoService = async (datosPago, usuarioId) => {
   return resultado;
 };
 
-module.exports = { registrarPagoService };
+const listarPagosService = async (filtros) => {
+  const { socioId } = filtros || {};
+  const where = {};
+
+  if (socioId !== undefined && String(socioId).trim() !== '') {
+    const socioIdNum = Number(socioId);
+
+    const socioExiste = await prisma.socio.findUnique({
+      where: { id: socioIdNum },
+      select: { id: true }
+    });
+
+    if (!socioExiste) {
+      const error = new Error("Socio no encontrado.");
+      error.status = 404;
+      throw error;
+    }
+
+    where.socioId = socioIdNum;
+  }
+
+  const pagos = await prisma.pago.findMany({
+    where,
+    include: {
+      socio: {
+        select: {
+          id: true,
+          nombre: true,
+          apellido: true,
+          documento: true
+        }
+      },
+      usuario: {
+        select: {
+          id: true,
+          nombre: true
+        }
+      }
+    },
+    orderBy: [
+      { fechaPago: 'desc' },
+      { id: 'desc' }
+    ]
+  });
+
+  return pagos;
+};
+
+module.exports = { registrarPagoService, listarPagosService };

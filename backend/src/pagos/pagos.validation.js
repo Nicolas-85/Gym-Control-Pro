@@ -1,18 +1,7 @@
+const {esFechaValidaISO} = require('../utils/date.helper');
+
 const MEDIOS_PAGO_VALIDOS = ['FISICO', 'DIGITAL'];
 const FRECUENCIAS_VALIDAS = ['DIARIO', 'SEMANAL', 'QUINCENAL', 'MENSUAL'];
-
-const esFechaValidaISO = (fechaStr) => {
-  if (typeof fechaStr !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) {
-    return false;
-  }
-  const [anio, mes, dia] = fechaStr.split('-').map(Number);
-  const fecha = new Date(Date.UTC(anio, mes - 1, dia));
-  return (
-    fecha.getUTCFullYear() === anio &&
-    fecha.getUTCMonth() === mes - 1 &&
-    fecha.getUTCDate() === dia
-  );
-};
 
 const validarDatosPago = (data) => {
   const { socioId, fechaPago, monto, medioPago, frecuencia } = data || {};
@@ -52,4 +41,17 @@ const validarDatosPago = (data) => {
   return null;
 };
 
-module.exports = { validarDatosPago };
+const validarFiltrosHistorialPagos = (query) => {
+  const { socioId } = query || {};
+
+  if (socioId !== undefined && String(socioId).trim() !== '') {
+    const idNum = Number(socioId);
+    if (!Number.isInteger(idNum) || idNum <= 0) {
+      return "El número de socio seleccionado, no es válido.";
+    }
+  }
+
+  return null;
+};
+
+module.exports = { validarDatosPago, validarFiltrosHistorialPagos };
