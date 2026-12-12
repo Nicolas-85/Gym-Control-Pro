@@ -71,11 +71,11 @@ const consultarIngresos = async ({ desde, hasta, socioId, documento }) => {
     }
   }
 
-  if (socioId) {
+  if (socioId !== undefined && socioId !== '') {
     where.socioId = Number(socioId);
   }
 
-  if (documento && documento.trim() !== '') {
+  if (documento && String(documento).trim() !== '') {
     where.socio = {
       documento: {
         contains: documento.trim(),

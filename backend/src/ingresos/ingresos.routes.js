@@ -4,7 +4,7 @@ const { registrarIngreso, obtenerIngresos } = require('./ingresos.controller');
 const { validarConsultaIngresos } = require('./ingresos.validation');
 const { verificarToken } = require('../auth/auth.middleware');
 
-router.get('/', verificarToken, validarConsultaIngresos, obtenerIngresos);
+router.get('/', verificarToken, obtenerIngresos);
 router.post('/', verificarToken, registrarIngreso);
 
 module.exports = router;

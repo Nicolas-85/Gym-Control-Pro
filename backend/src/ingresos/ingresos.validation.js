@@ -1,51 +1,30 @@
-const REGEX_FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const {obtenerHoyISOArgentina, esFechaValidaISO} = require('../utils/date.helper');
 
-const esFechaValida = (fechaStr) => {
-  if (!REGEX_FECHA.test(fechaStr)) return false;
-  const [anio, mes, dia] = fechaStr.split('-').map(Number);
-  const fecha = new Date(Date.UTC(anio, mes - 1, dia));
-  return (
-    fecha.getUTCFullYear() === anio &&
-    fecha.getUTCMonth() === mes - 1 &&
-    fecha.getUTCDate() === dia
-  );
-};
-
-const validarConsultaIngresos = (req, res, next) => {
-  const { desde, hasta, socioId } = req.query;
-
+const validarConsultaIngresos = ({ desde, hasta, socioId }) => {
   if (desde !== undefined && desde !== '') {
-    if (!esFechaValida(desde)) {
-      return res.status(400).json({
-        error: "El parámetro 'Desde' debe tener formato válido AAAA-MM-DD.",
-      });
+    if (!esFechaValidaISO(desde)) {
+      return "La fecha 'Desde' debe ser correcta y tener un formato válido AAAA-MM-DD.";
     }
   }
 
   if (hasta !== undefined && hasta !== '') {
-    if (!esFechaValida(hasta)) {
-      return res.status(400).json({
-        error: "El parámetro 'Hasta' debe tener formato válido AAAA-MM-DD.",
-      });
+    if (!esFechaValidaISO(hasta)) {
+      return "La fecha 'Hasta' debe ser correcta y tener un formato válido AAAA-MM-DD.";
     }
   }
 
   if (desde && hasta && desde > hasta) {
-    return res.status(400).json({
-      error: "La fecha 'Desde' no puede ser posterior a la fecha 'Hasta'.",
-    });
+    return "La fecha 'Desde' no puede ser posterior a la fecha 'Hasta'.";
   }
 
   if (socioId !== undefined && socioId !== '') {
     const idNumero = Number(socioId);
     if (!Number.isInteger(idNumero) || idNumero <= 0) {
-      return res.status(400).json({
-        error: "El Id del socio debe ser un número entero positivo.",
-      });
+      return 'El ID del socio debe ser un número entero positivo.';
     }
   }
 
-  next();
+  return null;
 };
 
 module.exports = { validarConsultaIngresos };
