@@ -193,4 +193,115 @@ const listarPagosService = async (filtros) => {
   return pagos;
 };
 
-module.exports = { registrarPagoService, listarPagosService };
+const anularPagoService = async (pagoIdParam, usuarioId) => {
+  const pagoId = Number(pagoIdParam);
+
+  const pago = await prisma.pago.findUnique({
+    where: { id: pagoId },
+    include: {
+      socio: true,
+      movimientoCaja: true
+    }
+  });
+
+  if (!pago) {
+    const error = new Error("Pago no encontrado.");
+    error.status = 404;
+    throw error;
+  }
+
+  if (pago.estado === 'ANULADO') {
+    const error = new Error("El pago ya se encuentra anulado.");
+    error.status = 400;
+    throw error;
+  }
+
+  if (pago.movimientoCaja && pago.movimientoCaja.cierreId !== null) {
+    const error = new Error("No se puede anular un pago cuyo movimiento pertenece a una caja ya cerrada.");
+    error.status = 400;
+    throw error;
+  }
+
+  const pagoPosterior = await prisma.pago.findFirst({
+    where: {
+      socioId: pago.socioId,
+      estado: 'VALIDO',
+      id: { not: pago.id },
+      OR: [
+        { fechaPago: { gt: pago.fechaPago } },
+        {
+          fechaPago: pago.fechaPago,
+          id: { gt: pago.id }
+        }
+      ]
+    }
+  });
+
+  if (pagoPosterior) {
+    const error = new Error("No se puede anular el pago porque el socio tiene un pago posterior registrado.");
+    error.status = 400;
+    throw error;
+  }
+
+  const resultado = await prisma.$transaction(async (tx) => {
+    const pagoAnulado = await tx.pago.update({
+      where: { id: pago.id },
+      data: { estado: 'ANULADO' }
+    });
+
+    const ultimoPagoValidoPrevio = await tx.pago.findFirst({
+      where: {
+        socioId: pago.socioId,
+        estado: 'VALIDO',
+        id: { not: pago.id }
+      },
+      orderBy: [
+        { fechaPago: 'desc' },
+        { id: 'desc' }
+      ]
+    });
+
+    const socioActualizado = await tx.socio.update({
+      where: { id: pago.socioId },
+      data: {
+        fechaVencimientoCuota: ultimoPagoValidoPrevio
+          ? ultimoPagoValidoPrevio.fechaVencimientoGenerada
+          : null,
+        ultimaFrecuenciaPago: ultimoPagoValidoPrevio
+          ? ultimoPagoValidoPrevio.frecuencia
+          : null
+      }
+    });
+
+    const origenCaja = pago.movimientoCaja
+      ? pago.movimientoCaja.origen
+      : (pago.medioPago === 'FISICO' ? 'CAJA_OPERATIVA' : 'DIGITAL');
+
+    const movimientoCompensatorio = await tx.movimientoCaja.create({
+      data: {
+        tipo: 'EGRESO',
+        monto: pago.monto,
+        medioPago: pago.medioPago,
+        concepto: `Anulación de pago ${pago.numeroComprobante} - ${pago.socio.nombre} ${pago.socio.apellido}`,
+        categoria: 'ANULACION_PAGO',
+        origen: origenCaja,
+        numeroComprobante: pago.numeroComprobante,
+        usuarioId
+      }
+    });
+
+    return {
+      pago: pagoAnulado,
+      socio: socioActualizado,
+      movimientoCompensatorio
+    };
+  });
+
+  return resultado;
+};
+
+module.exports = {
+  registrarPagoService,
+  listarPagosService,
+  anularPagoService
+};
