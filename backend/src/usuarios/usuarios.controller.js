@@ -1,4 +1,9 @@
 const usuariosService = require('./usuarios.service');
+const {
+  validarCrearUsuario,
+  validarActualizarUsuario,
+  validarCambiarEstadoUsuario,
+} = require('./usuarios.validation');
 
 const listar = async (req, res) => {
   try {
@@ -12,6 +17,11 @@ const listar = async (req, res) => {
 
 const crear = async (req, res) => {
   try {
+    const errorValidacion = validarCrearUsuario(req.body);
+    if (errorValidacion) {
+      return res.status(400).json({ error: errorValidacion });
+    }
+    
     const usuario = await usuariosService.crearUsuario(req.body);
     return res.status(201).json(usuario);
   } catch (error) {
@@ -25,6 +35,11 @@ const crear = async (req, res) => {
 
 const actualizar = async (req, res) => {
   try {
+    const errorValidacion = validarActualizarUsuario(req.params.id, req.body);
+    if(errorValidacion){
+      return res.status(400).json({error: errorValidacion});
+    }
+
     const usuario = await usuariosService.actualizarUsuario(req.params.id, req.body);
     return res.status(200).json(usuario);
   } catch (error) {
@@ -38,9 +53,15 @@ const actualizar = async (req, res) => {
 
 const cambiarEstado = async (req, res) => {
   try {
+    const errorValidacion = validarCambiarEstadoUsuario(req.params.id, req.body);
+    if (errorValidacion) {
+      return res.status(400).json({ error: errorValidacion });
+    }
+    
+    const { activo } = req.body;
     const usuario = await usuariosService.cambiarEstadoUsuario(
       req.params.id,
-      req.body.activo,
+      activo,
       req.usuario.id
     );
     return res.status(200).json(usuario);

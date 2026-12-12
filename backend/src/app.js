@@ -1,6 +1,5 @@
 const express = require('express');
 const cors = require('cors');
-const usuariosRoutes = require('./usuarios/usuarios.routes');
 require('dotenv').config();
 
 const authRoutes = require('./auth/auth.routes');
@@ -9,6 +8,7 @@ const ingresosRoutes = require('./ingresos/ingresos.routes');
 const pagosRoutes = require('./pagos/pagos.routes');
 const cajaRoutes = require('./caja/caja.routes');
 const reportesRoutes = require('./reportes/reportes.routes');
+const usuariosRoutes = require('./usuarios/usuarios.routes');
 
 const app = express();
 
