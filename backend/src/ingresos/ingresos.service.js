@@ -58,4 +58,60 @@ const registrarIngresoSocioService = async (documento, usuarioId) => {
   };
 };
 
-module.exports = { registrarIngresoSocioService };
+const consultarIngresos = async ({ desde, hasta, socioId, documento }) => {
+  const where = {};
+
+  if (desde || hasta) {
+    where.fechaHora = {};
+    if (desde) {
+      where.fechaHora.gte = new Date(`${desde}T00:00:00.000-03:00`);
+    }
+    if (hasta) {
+      where.fechaHora.lte = new Date(`${hasta}T23:59:59.999-03:00`);
+    }
+  }
+
+  if (socioId !== undefined && socioId !== '') {
+    where.socioId = Number(socioId);
+  }
+
+  if (documento && String(documento).trim() !== '') {
+    where.socio = {
+      documento: {
+        contains: documento.trim(),
+        mode: 'insensitive',
+      },
+    };
+  }
+
+  const ingresos = await prisma.ingreso.findMany({
+    where,
+    orderBy: {
+      fechaHora: 'desc',
+    },
+    include: {
+      socio: {
+        select: {
+          id: true,
+          nombre: true,
+          apellido: true,
+          documento: true,
+        },
+      },
+      usuario: {
+        select: {
+          id: true,
+          nombre: true,
+        },
+      },
+    },
+  });
+
+  return {
+    totalIngresos: ingresos.length,
+    ingresos,
+  };
+};
+
+module.exports = { registrarIngresoSocioService, consultarIngresos };
+
