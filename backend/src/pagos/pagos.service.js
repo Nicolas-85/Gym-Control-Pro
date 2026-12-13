@@ -193,4 +193,96 @@ const listarPagosService = async (filtros) => {
   return pagos;
 };
 
-module.exports = { registrarPagoService, listarPagosService };
+const anularPagoService = async (pagoIdParam) => {
+  const pagoId = Number(pagoIdParam);
+
+  const pago = await prisma.pago.findUnique({
+    where: { id: pagoId },
+    include: {
+      movimientoCaja: true,
+    },
+  });
+
+  if (!pago) {
+    const error = new Error('Pago no encontrado.');
+    error.status = 404;
+    throw error;
+  }
+
+  if (pago.estado === 'ANULADO') {
+    const error = new Error('El pago ya se encuentra anulado.');
+    error.status = 400;
+    throw error;
+  }
+
+  const pagoPosterior = await prisma.pago.findFirst({
+      where: {
+        socioId: pago.socioId,
+        estado: 'VALIDO',
+        id: { gt: pago.id },
+      },
+    });
+
+  if (pagoPosterior) {
+    const error = new Error('No se puede anular un pago que posee pagos posteriores registrados.');
+    error.status = 400;
+    throw error;
+  }
+
+  if (pago.movimientoCaja && pago.movimientoCaja.cierreId !== null) {
+    const error = new Error('No se puede anular un pago cuyo movimiento de caja ya pertenece a un cierre diario.');
+    error.status = 409;
+    throw error;
+  }
+
+  const resultado = await prisma.$transaction(async (tx) => {
+    const pagoAnulado = await tx.pago.update({
+      where: { id: pago.id },
+      data: { estado: 'ANULADO' },
+    });
+
+    const ultimoPagoValidoPrevio = await tx.pago.findFirst({
+      where: {
+        socioId: pago.socioId,
+        estado: 'VALIDO',
+        id: { not: pago.id },
+      },
+      orderBy: [
+        { fechaVencimientoGenerada: 'desc' },
+        { id: 'desc' },
+      ],
+    });
+
+    const socioActualizado = await tx.socio.update({
+      where: { id: pago.socioId },
+      data: {
+        fechaVencimientoCuota: ultimoPagoValidoPrevio
+          ? ultimoPagoValidoPrevio.fechaVencimientoGenerada
+          : null,
+        ultimaFrecuenciaPago: ultimoPagoValidoPrevio
+          ? ultimoPagoValidoPrevio.frecuencia
+          : null,
+      },
+    });
+
+    if (pago.movimientoCaja) {
+      await tx.movimientoCaja.update({
+        where: { id: pago.movimientoCaja.id },
+        data: { anulado: true },
+      });
+    }
+
+    return {
+      pago: pagoAnulado,
+      socioActualizado,
+    };
+  });
+
+  return resultado;
+};
+
+module.exports = {
+  registrarPagoService,
+  listarPagosService,
+  anularPagoService
+};

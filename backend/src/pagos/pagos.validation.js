@@ -1,4 +1,4 @@
-const {esFechaValidaISO} = require('../utils/date.helper');
+const { esFechaValidaISO } = require('../utils/date.helper');
 
 const MEDIOS_PAGO_VALIDOS = ['FISICO', 'DIGITAL'];
 const FRECUENCIAS_VALIDAS = ['DIARIO', 'SEMANAL', 'QUINCENAL', 'MENSUAL'];
@@ -54,4 +54,16 @@ const validarFiltrosHistorialPagos = (query) => {
   return null;
 };
 
-module.exports = { validarDatosPago, validarFiltrosHistorialPagos };
+const validarIdPago = (idParam) => {
+  const idNum = Number(idParam);
+  if (!Number.isInteger(idNum) || idNum <= 0) {
+    return "El identificador del pago no es válido.";
+  }
+  return null;
+};
+
+module.exports = {
+  validarDatosPago,
+  validarFiltrosHistorialPagos,
+  validarIdPago
+};
