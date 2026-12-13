@@ -5,6 +5,7 @@ const {
   obtenerHistorialPagos,
   anularPago
 } = require('./pagos.controller');
+
 const { verificarToken, requiereRol } = require('../auth/auth.middleware');
 
 router.get('/', verificarToken, obtenerHistorialPagos);

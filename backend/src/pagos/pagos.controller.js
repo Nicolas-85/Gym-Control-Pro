@@ -3,6 +3,7 @@ const {
   validarFiltrosHistorialPagos,
   validarIdPago
 } = require('./pagos.validation');
+
 const {
   registrarPagoService,
   listarPagosService,
@@ -53,17 +54,16 @@ const anularPago = async (req, res) => {
       return res.status(400).json({ error: errorValidacion });
     }
 
-    const usuarioId = req.usuario.id;
-    const resultado = await anularPagoService(req.params.id, usuarioId);
+    const resultado = await anularPagoService(req.params.id);
 
     return res.status(200).json({
-      mensaje: "Pago anulado exitosamente",
-      ...resultado
+      mensaje: 'Pago anulado exitosamente',
+      ...resultado,
     });
   } catch (error) {
-    console.error("Error al anular pago:", error);
+    console.error('Error al anular pago:', error);
     const status = error.status || 500;
-    return res.status(status).json({ error: error.message || "Error interno del servidor" });
+    return res.status(status).json({ error: error.message || 'Error interno del servidor' });
   }
 };
 
