@@ -1,20 +1,10 @@
+const { esFechaValidaISO } = require('../utils/date.helper');
+
 const ESTADOS_SOCIO_VALIDOS = ['ACTIVO', 'INACTIVO'];
 const ESTADOS_CUOTA_VALIDOS = ['VIGENTE', 'PROXIMO_A_VENCER', 'VENCIDO'];
 const TIPOS_MOVIMIENTO_VALIDOS = ['INGRESO', 'EGRESO', 'TRANSFERENCIA'];
 const MEDIOS_PAGO_VALIDOS = ['FISICO', 'DIGITAL'];
-
-const esFechaValidaISO = (fechaStr) => {
-  if (typeof fechaStr !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(fechaStr.trim())) {
-    return false;
-  }
-  const [anio, mes, dia] = fechaStr.trim().split('-').map(Number);
-  const fecha = new Date(Date.UTC(anio, mes - 1, dia));
-  return (
-    fecha.getUTCFullYear() === anio &&
-    fecha.getUTCMonth() === mes - 1 &&
-    fecha.getUTCDate() === dia
-  );
-};
+const ESTADOS_PAGO_VALIDOS = ['VALIDO', 'ANULADO'];
 
 const validarFiltrosReporteSocios = (query) => {
   const { estado, estadoCuota } = query || {};
@@ -71,4 +61,56 @@ const validarFiltrosReporteCaja = (query) => {
   return null;
 };
 
-module.exports = { validarFiltrosReporteSocios, validarFiltrosReporteCaja };
+const validarFiltrosReportePagos = (query) => {
+  const { desde, hasta, socioId, documento, medioPago, estado } = query || {};
+
+  if (desde !== undefined && String(desde).trim() !== '') {
+    if (!esFechaValidaISO(String(desde).trim())) {
+      return "La fecha 'desde' no es válida. Debe tener formato AAAA-MM-DD.";
+    }
+  }
+
+  if (hasta !== undefined && String(hasta).trim() !== '') {
+    if (!esFechaValidaISO(String(hasta).trim())) {
+      return "La fecha 'hasta' no es válida. Debe tener formato AAAA-MM-DD.";
+    }
+  }
+
+  if (
+    desde !== undefined && String(desde).trim() !== '' &&
+    hasta !== undefined && String(hasta).trim() !== ''
+  ) {
+    if (String(desde).trim() > String(hasta).trim()) {
+      return "La fecha 'desde' no puede ser posterior a la fecha 'hasta'.";
+    }
+  }
+
+  if (socioId !== undefined && String(socioId).trim() !== '') {
+    const socioIdNum = Number(socioId);
+    if (!Number.isInteger(socioIdNum) || socioIdNum <= 0) {
+      return 'El ID del socio debe ser un número entero positivo.';
+    }
+  }
+
+  if (documento !== undefined && typeof documento !== 'string') {
+    return 'El documento del socio debe ser una cadena de texto.';
+  }
+
+  if (medioPago !== undefined && String(medioPago).trim() !== '') {
+    const medioNormalizado = String(medioPago).trim().toUpperCase();
+    if (!MEDIOS_PAGO_VALIDOS.includes(medioNormalizado)) {
+      return 'El medio de pago no es válido. Debe ser FISICO o DIGITAL.';
+    }
+  }
+
+  if (estado !== undefined && String(estado).trim() !== '') {
+    const estadoNormalizado = String(estado).trim().toUpperCase();
+    if (!ESTADOS_PAGO_VALIDOS.includes(estadoNormalizado)) {
+      return 'El estado del pago no es válido. Debe ser VALIDO o ANULADO.';
+    }
+  }
+
+  return null;
+};
+
+module.exports = { validarFiltrosReporteSocios, validarFiltrosReporteCaja, validarFiltrosReportePagos };

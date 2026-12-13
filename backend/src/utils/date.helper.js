@@ -1,3 +1,8 @@
+const normalizarInicioDiaUTC = (fechaStr) => {
+  const [anio, mes, dia] = fechaStr.trim().split('-').map(Number);
+  return new Date(Date.UTC(anio, mes - 1, dia));
+};
+
 const obtenerHoyISOArgentina = () => {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Argentina/Buenos_Aires',
@@ -96,5 +101,6 @@ module.exports = {
   calcularEstadoApto,
   obtenerHoyISOArgentina,
   esFechaValidaISO,
-  parsearFechaUTC
+  parsearFechaUTC, 
+  normalizarInicioDiaUTC
  };

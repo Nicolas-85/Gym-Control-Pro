@@ -1,6 +1,6 @@
 const { Prisma } = require('@prisma/client');
 const prisma = require('../config/prisma');
-const { calcularEstadoCuota } = require('../utils/date.helper'); 
+const { calcularEstadoCuota, normalizarInicioDiaUTC } = require('../utils/date.helper'); 
 
 const generarReporteSociosService = async (filtros) => {
   const { estado, estadoCuota } = filtros || {};
@@ -37,11 +37,6 @@ const generarReporteSociosService = async (filtros) => {
   }
 
   return reporte;
-};
-
-const normalizarInicioDiaUTC = (fechaStr) => {
-  const [anio, mes, dia] = fechaStr.trim().split('-').map(Number);
-  return new Date(Date.UTC(anio, mes - 1, dia));
 };
 
 const generarReporteCajaService = async (filtros) => {
@@ -114,4 +109,92 @@ const generarReporteCajaService = async (filtros) => {
   };
 };
 
-module.exports = { generarReporteSociosService, generarReporteCajaService };
+const generarReportePagosService = async (filtros) => {
+  const { desde, hasta, socioId, documento, medioPago, estado } = filtros || {};
+  const where = {};
+
+  if (
+    (desde !== undefined && String(desde).trim() !== '') ||
+    (hasta !== undefined && String(hasta).trim() !== '')
+  ) {
+    where.fechaPago = {};
+
+    if (desde !== undefined && String(desde).trim() !== '') {
+      const [anio, mes, dia] = String(desde).trim().split('-').map(Number);
+      where.fechaPago.gte = new Date(Date.UTC(anio, mes - 1, dia, 0, 0, 0, 0));
+    }
+
+    if (hasta !== undefined && String(hasta).trim() !== '') {
+      const [anio, mes, dia] = String(hasta).trim().split('-').map(Number);
+      where.fechaPago.lte = new Date(Date.UTC(anio, mes - 1, dia, 23, 59, 59, 999));
+    }
+  }
+
+  if (socioId !== undefined && String(socioId).trim() !== '') {
+    where.socioId = Number(socioId);
+  }
+
+  if (documento !== undefined && String(documento).trim() !== '') {
+    where.socio = {
+      documento: {
+        contains: String(documento).trim(),
+      },
+    };
+  }
+
+  if (medioPago !== undefined && String(medioPago).trim() !== '') {
+    where.medioPago = String(medioPago).trim().toUpperCase();
+  }
+
+  if (estado !== undefined && String(estado).trim() !== '') {
+    where.estado = String(estado).trim().toUpperCase();
+  }
+
+  const pagos = await prisma.pago.findMany({
+    where,
+    include: {
+      socio: {
+        select: {
+          id: true,
+          nombre: true,
+          apellido: true,
+          documento: true,
+        },
+      },
+      usuario: {
+        select: {
+          id: true,
+          nombre: true,
+        },
+      },
+    },
+    orderBy: [
+      { fechaPago: 'desc' },
+      { id: 'desc' },
+    ],
+  });
+
+  const totales = pagos.reduce(
+    (acc, pago) => {
+      if (pago.estado === 'VALIDO') {
+        acc.cantidadValidos += 1;
+        acc.montoTotalValido += Number(pago.monto);
+      } else if (pago.estado === 'ANULADO') {
+        acc.cantidadAnulados += 1;
+      }
+      return acc;
+    },
+    {
+      cantidadValidos: 0,
+      cantidadAnulados: 0,
+      montoTotalValido: 0,
+    }
+  );
+
+  return {
+    pagos,
+    totales,
+  };
+};
+
+module.exports = { generarReporteSociosService, generarReporteCajaService, generarReportePagosService };
