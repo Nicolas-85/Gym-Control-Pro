@@ -74,4 +74,38 @@ const validarDatosCierre = (data) => {
   return null;
 };
 
-module.exports = { validarDatosEgreso, validarDatosCierre };
+const validarDatosTransferencia = (data) => {
+  const { fecha, monto, origen, destino, concepto } = data || {};
+
+  if (!esFechaValidaISO(fecha)) {
+    return "La fecha es obligatoria, debe ser correcta y tener un formato válido (AAAA-MM-DD).";
+  }
+
+  if (!esMontoDecimalValido(monto)) {
+    return "El monto es obligatorio y debe ser un número mayor a 0 con hasta 2 decimales.";
+  }
+
+  if (!origen || typeof origen !== 'string' || !ORIGENES_VALIDOS.includes(origen.trim().toUpperCase())) {
+    return "Debe seleccionar un origen válido (CAJA_OPERATIVA, EFECTIVO_GUARDADO o DIGITAL).";
+  }
+
+  if (!destino || typeof destino !== 'string' || !ORIGENES_VALIDOS.includes(destino.trim().toUpperCase())) {
+    return "Debe seleccionar un destino válido (CAJA_OPERATIVA, EFECTIVO_GUARDADO o DIGITAL).";
+  }
+
+  if (!concepto || typeof concepto !== 'string' || concepto.trim().length === 0) {
+    return "El concepto de la transferencia es obligatorio.";
+  }
+
+  if (origen.trim().toUpperCase() === destino.trim().toUpperCase()) {
+    return "El origen y el destino de la transferencia deben ser distintos.";
+  }
+
+  return null;
+};
+
+module.exports = {
+  validarDatosEgreso,
+  validarDatosCierre,
+  validarDatosTransferencia
+};
