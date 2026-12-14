@@ -1,6 +1,6 @@
 const { Prisma } = require('@prisma/client');
 const prisma = require('../config/prisma');
-const { calcularEstadoCuota, normalizarInicioDiaUTC } = require('../utils/date.helper'); 
+const { calcularEstadoCuota, normalizarInicioDiaUTC } = require('../utils/date.helper');
 
 const generarReporteSociosService = async (filtros) => {
   const { estado, estadoCuota } = filtros || {};
@@ -197,4 +197,286 @@ const generarReportePagosService = async (filtros) => {
   };
 };
 
-module.exports = { generarReporteSociosService, generarReporteCajaService, generarReportePagosService };
+const generarReporteAsistenciasService = async (filtros) => {
+  const { desde, hasta, socioId, documento, estado, estadoCuota } = filtros || {};
+  const where = {};
+
+  if (
+    (desde !== undefined && String(desde).trim() !== '') ||
+    (hasta !== undefined && String(hasta).trim() !== '')
+  ) {
+    where.fechaHora = {};
+
+    if (desde !== undefined && String(desde).trim() !== '') {
+      const [anio, mes, dia] = String(desde).trim().split('-').map(Number);
+      where.fechaHora.gte = new Date(Date.UTC(anio, mes - 1, dia, 0, 0, 0, 0));
+    }
+
+    if (hasta !== undefined && String(hasta).trim() !== '') {
+      const [anio, mes, dia] = String(hasta).trim().split('-').map(Number);
+      where.fechaHora.lte = new Date(Date.UTC(anio, mes - 1, dia, 23, 59, 59, 999));
+    }
+  }
+
+  if (socioId !== undefined && String(socioId).trim() !== '') {
+    where.socioId = Number(socioId);
+  }
+
+  if (documento !== undefined && String(documento).trim() !== '') {
+    where.socio = {
+      documento: {
+        contains: String(documento).trim()
+      }
+    };
+  }
+
+  if (estado !== undefined && String(estado).trim() !== '') {
+    where.estadoSocioAlIngresar = String(estado).trim().toUpperCase();
+  }
+
+  if (estadoCuota !== undefined && String(estadoCuota).trim() !== '') {
+    where.estadoCuotaAlIngresar = String(estadoCuota).trim().toUpperCase();
+  }
+
+  const asistencias = await prisma.ingreso.findMany({
+    where,
+    include: {
+      socio: {
+        select: {
+          id: true,
+          nombre: true,
+          apellido: true,
+          documento: true
+        }
+      },
+      usuario: {
+        select: {
+          id: true,
+          nombre: true
+        }
+      }
+    },
+    orderBy: [
+      { fechaHora: 'desc' },
+      { id: 'desc' }
+    ]
+  });
+
+  return {
+    asistencias,
+    totalAsistencias: asistencias.length
+  };
+};
+
+const escaparCeldaCSV = (valor) => {
+  if (valor === null || valor === undefined) {
+    return '';
+  }
+  const texto = String(valor);
+  if (/[",\r\n]/.test(texto)) {
+    return `"${texto.replace(/"/g, '""')}"`;
+  }
+  return texto;
+};
+
+const formatearFilaCSV = (celdas) => celdas.map(escaparCeldaCSV).join(',');
+
+const formatearFechaSoloISO = (fecha) => {
+  if (!fecha) return '';
+  const d = new Date(fecha);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toISOString().split('T')[0];
+};
+
+const formatearFechaHoraArgentina = (fecha = new Date()) => {
+  const d = new Date(fecha);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('es-AR', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false
+  }).format(d);
+};
+
+const obtenerFechaArchivoArgentina = () => {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(new Date());
+};
+
+const construirResumenFiltrosAplicados = (filtros) => {
+  const clavesPermitidas = [
+    'desde',
+    'hasta',
+    'estado',
+    'estadoCuota',
+    'tipo',
+    'categoria',
+    'medioPago',
+    'socioId',
+    'documento'
+  ];
+
+  const activos = [];
+  for (const clave of clavesPermitidas) {
+    if (filtros && filtros[clave] !== undefined && String(filtros[clave]).trim() !== '') {
+      activos.push(`${clave}: ${String(filtros[clave]).trim()}`);
+    }
+  }
+
+  return activos.length > 0 ? activos.join(' | ') : 'Ninguno (todos los registros)';
+};
+
+const exportarReporteCSVService = async (tipoReporte, filtros) => {
+  const tipoNorm = tipoReporte.trim().toLowerCase();
+  const fechaArchivo = obtenerFechaArchivoArgentina();
+  const fechaGeneracion = formatearFechaHoraArgentina(new Date());
+  const filtrosTexto = construirResumenFiltrosAplicados(filtros);
+
+  let tituloReporte = '';
+  let encabezados = [];
+  let filas = [];
+
+  if (tipoNorm === 'socios') {
+    tituloReporte = 'Reporte de Socios - Progress Club';
+    const socios = await generarReporteSociosService(filtros);
+    encabezados = [
+      'ID',
+      'Apellido',
+      'Nombre',
+      'Documento',
+      'Teléfono',
+      'Email',
+      'Estado',
+      'Estado Cuota',
+      'Vencimiento Cuota',
+      'Última Frecuencia'
+    ];
+    filas = socios.map((s) => [
+      s.id,
+      s.apellido,
+      s.nombre,
+      s.documento,
+      s.telefono || '',
+      s.email || '',
+      s.estado,
+      s.estadoCuota,
+      formatearFechaSoloISO(s.fechaVencimiento),
+      s.ultimaFrecuenciaPago || ''
+    ]);
+  } else if (tipoNorm === 'pagos') {
+    tituloReporte = 'Reporte de Pagos - Progress Club';
+    const reportePagos = await generarReportePagosService(filtros);
+    encabezados = [
+      'ID',
+      'Comprobante',
+      'Fecha Pago',
+      'Socio',
+      'Documento',
+      'Monto',
+      'Medio de Pago',
+      'Frecuencia',
+      'Vencimiento Generado',
+      'Estado',
+      'Registrado Por'
+    ];
+    filas = reportePagos.pagos.map((p) => [
+      p.id,
+      p.numeroComprobante,
+      formatearFechaSoloISO(p.fechaPago),
+      p.socio ? `${p.socio.apellido}, ${p.socio.nombre}` : '',
+      p.socio ? p.socio.documento : '',
+      p.monto,
+      p.medioPago,
+      p.frecuencia,
+      formatearFechaSoloISO(p.fechaVencimientoGenerada),
+      p.estado,
+      p.usuario ? p.usuario.nombre : ''
+    ]);
+  } else if (tipoNorm === 'caja') {
+    tituloReporte = 'Reporte de Movimientos de Caja - Progress Club';
+    const reporteCaja = await generarReporteCajaService(filtros);
+    encabezados = [
+      'ID',
+      'Fecha',
+      'Tipo',
+      'Concepto',
+      'Categoría',
+      'Monto',
+      'Medio de Pago',
+      'Origen',
+      'Destino',
+      'Comprobante',
+      'Anulado',
+      'Registrado Por'
+    ];
+    filas = reporteCaja.movimientos.map((m) => [
+      m.id,
+      formatearFechaSoloISO(m.fecha),
+      m.tipo,
+      m.concepto,
+      m.categoria || '',
+      m.monto ? m.monto.toString() : '0.00',
+      m.medioPago || '',
+      m.origen,
+      m.destino || '',
+      m.numeroComprobante || '',
+      m.anulado ? 'SI' : 'NO',
+      m.usuario ? m.usuario.nombre : ''
+    ]);
+  } else if (tipoNorm === 'asistencias') {
+    tituloReporte = 'Reporte de Asistencias - Progress Club';
+    const reporteAsistencias = await generarReporteAsistenciasService(filtros);
+    encabezados = [
+      'ID',
+      'Fecha y Hora',
+      'Socio',
+      'Documento',
+      'Estado Socio al Ingresar',
+      'Estado Cuota al Ingresar',
+      'Registrado Por'
+    ];
+    filas = reporteAsistencias.asistencias.map((a) => [
+      a.id,
+      formatearFechaHoraArgentina(a.fechaHora),
+      a.socio ? `${a.socio.apellido}, ${a.socio.nombre}` : '',
+      a.socio ? a.socio.documento : '',
+      a.estadoSocioAlIngresar,
+      a.estadoCuotaAlIngresar,
+      a.usuario ? a.usuario.nombre : ''
+    ]);
+  }
+
+  const lineasCSV = [
+    formatearFilaCSV(['Título del reporte', tituloReporte]),
+    formatearFilaCSV(['Fecha y hora de generación', fechaGeneracion]),
+    formatearFilaCSV(['Filtros aplicados', filtrosTexto]),
+    '',
+    formatearFilaCSV(encabezados),
+    ...filas.map((fila) => formatearFilaCSV(fila))
+  ];
+
+  const contenidoCSV = '\uFEFF' + lineasCSV.join('\r\n');
+  const filename = `reporte-${tipoNorm}-${fechaArchivo}.csv`;
+
+  return {
+    contenidoCSV,
+    filename
+  };
+};
+
+module.exports = {
+  generarReporteSociosService,
+  generarReporteCajaService,
+  generarReportePagosService,
+  generarReporteAsistenciasService,
+  exportarReporteCSVService
+};
