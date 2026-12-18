@@ -203,4 +203,82 @@ const realizarCierreCajaService = async (fechaInput, usuarioId) => {
   return resultado;
 };
 
-module.exports = { registrarEgresoService, realizarCierreCajaService };
+const obtenerSaldosActualesService = async () => {
+  const calcularSaldoUbicacion = async (ubicacion) => {
+    const [ingresosAgg, transEntrantesAgg, egresosAgg, transSalientesAgg] = await Promise.all([
+      prisma.movimientoCaja.aggregate({
+        _sum: { monto: true },
+        where: { origen: ubicacion, tipo: 'INGRESO', anulado: false },
+      }),
+      prisma.movimientoCaja.aggregate({
+        _sum: { monto: true },
+        where: { destino: ubicacion, tipo: 'TRANSFERENCIA', anulado: false },
+      }),
+      prisma.movimientoCaja.aggregate({
+        _sum: { monto: true },
+        where: { origen: ubicacion, tipo: 'EGRESO', anulado: false },
+      }),
+      prisma.movimientoCaja.aggregate({
+        _sum: { monto: true },
+        where: { origen: ubicacion, tipo: 'TRANSFERENCIA', anulado: false },
+      }),
+    ]);
+
+    const ingresos = ingresosAgg._sum.monto || new Prisma.Decimal(0);
+    const entrantes = transEntrantesAgg._sum.monto || new Prisma.Decimal(0);
+    const egresos = egresosAgg._sum.monto || new Prisma.Decimal(0);
+    const salientes = transSalientesAgg._sum.monto || new Prisma.Decimal(0);
+
+    return ingresos.plus(entrantes).minus(egresos).minus(salientes);
+  };
+
+  const [saldoCajaOperativaDec, saldoEfectivoGuardadoDec, saldoDigitalDec] = await Promise.all([
+    calcularSaldoUbicacion('CAJA_OPERATIVA'),
+    calcularSaldoUbicacion('EFECTIVO_GUARDADO'),
+    calcularSaldoUbicacion('DIGITAL'),
+  ]);
+
+  const totalFisicoDec = saldoCajaOperativaDec.plus(saldoEfectivoGuardadoDec);
+  const totalGeneralDec = totalFisicoDec.plus(saldoDigitalDec);
+
+  return {
+    saldoCajaOperativa: Number(saldoCajaOperativaDec.toFixed(2)),
+    saldoEfectivoGuardado: Number(saldoEfectivoGuardadoDec.toFixed(2)),
+    totalFisico: Number(totalFisicoDec.toFixed(2)),
+    saldoDigital: Number(saldoDigitalDec.toFixed(2)),
+    totalGeneral: Number(totalGeneralDec.toFixed(2)),
+  };
+};
+
+const consultarMovimientosCajaService = async (filtros = {}) => {
+  const { desde, hasta, tipo, categoria, medioPago, origen } = filtros;
+  const where = {};
+
+  // Si no se mandan fechas, por defecto filtra los movimientos del día de hoy (hora Argentina)
+  if (!desde && !hasta) {
+    const hoyStr = obtenerFechaHoyArgentina();
+    const inicioHoy = normalizarFechaUTC(hoyStr);
+    const finHoy = new Date(inicioHoy.getTime() + 24 * 60 * 60 * 1000);
+    where.fecha = { gte: inicioHoy, lt: finHoy };
+  } else {
+    where.fecha = {};
+    if (desde) {
+      where.fecha.gte = normalizarFechaUTC(String(desde).trim());
+    }
+    if (hasta) {
+      const finHasta = normalizarFechaUTC(String(hasta).trim());
+      where.fecha.lt = new Date(finHasta.getTime() + 24 * 60 * 60 * 1000);
+    }
+  }
+
+  if (tipo) where.tipo = String(tipo).toUpperCase();
+  if (categoria) where.categoria = String(categoria).trim();
+  if (medioPago) where.medioPago = String(medioPago).toUpperCase();
+  if (origen) where.origen = String(origen).toUpperCase();
+
+  return prisma.movimientoCaja.findMany({
+    where,
+    orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
+  });
+};
+module.exports = {registrarEgresoService, realizarCierreCajaService, obtenerSaldosActualesService, consultarMovimientosCajaService,};
