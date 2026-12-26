@@ -1,12 +1,15 @@
 const {
   validarDatosEgreso,
   validarDatosCierre,
-  validarDatosTransferencia
+  validarDatosTransferencia, 
+  validarFiltrosMovimientos,
 } = require('./caja.validation');
 const {
   registrarEgresoService,
   registrarTransferenciaService,
-  realizarCierreCajaService
+  realizarCierreCajaService, 
+  obtenerSaldosActualesService, 
+  consultarMovimientosCajaService
 } = require('./caja.service');
 
 const registrarEgreso = async (req, res) => {
@@ -77,8 +80,35 @@ const realizarCierreCaja = async (req, res) => {
   }
 };
 
+const obtenerSaldos = async (req, res) => {
+  try {
+    const saldos = await obtenerSaldosActualesService();
+    return res.status(200).json(saldos);
+  } catch (error) {
+    console.error('Error al obtener saldos de caja:', error);
+    return res.status(error.status || 500).json({ error: error.message || 'Error interno en el servidor' });
+  }
+};
+
+const consultarMovimientos = async (req, res) => {
+  try {
+    const errorValidacion = validarFiltrosMovimientos(req.query);
+    if (errorValidacion) {
+      return res.status(400).json({ error: errorValidacion });
+    }
+
+    const movimientos = await consultarMovimientosCajaService(req.query);
+    return res.status(200).json(movimientos);
+  } catch (error) {
+    console.error('Error al consultar movimientos de caja:', error);
+    return res.status(error.status || 500).json({ error: error.message || 'Error interno en el servidor' });
+  }
+};
+
 module.exports = {
   registrarEgreso,
   registrarTransferencia,
-  realizarCierreCaja
+  realizarCierreCaja,
+  obtenerSaldos,
+  consultarMovimientos,
 };
