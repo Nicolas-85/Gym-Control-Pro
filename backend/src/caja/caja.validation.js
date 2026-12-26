@@ -1,17 +1,36 @@
+const TIPOS_VALIDOS = ['INGRESO', 'EGRESO', 'TRANSFERENCIA'];
 const MEDIOS_PAGO_VALIDOS = ['FISICO', 'DIGITAL'];
 const ORIGENES_VALIDOS = ['CAJA_OPERATIVA', 'EFECTIVO_GUARDADO', 'DIGITAL'];
+const {esFechaValidaISO} = require('../utils/date.helper');
 
-const esFechaValidaISO = (fechaStr) => {
-  if (typeof fechaStr !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) {
-    return false;
+const validarFiltrosMovimientos = (query = {}) => {
+  const { desde, hasta, tipo, medioPago, origen } = query;
+
+  if (desde && !esFechaValidaISO(String(desde).trim())) {
+    return "La fecha 'desde' no es válida. Debe tener formato AAAA-MM-DD.";
   }
-  const [anio, mes, dia] = fechaStr.split('-').map(Number);
-  const fecha = new Date(Date.UTC(anio, mes - 1, dia));
-  return (
-    fecha.getUTCFullYear() === anio &&
-    fecha.getUTCMonth() === mes - 1 &&
-    fecha.getUTCDate() === dia
-  );
+
+  if (hasta && !esFechaValidaISO(String(hasta).trim())) {
+    return "La fecha 'hasta' no es válida. Debe tener formato AAAA-MM-DD.";
+  }
+
+  if (desde && hasta && String(desde).trim() > String(hasta).trim()) {
+    return "La fecha 'desde' no puede ser posterior a la fecha 'hasta'.";
+  }
+
+  if (tipo && !TIPOS_VALIDOS.includes(String(tipo).trim().toUpperCase())) {
+    return 'El tipo de movimiento no es válido. Debe ser INGRESO, EGRESO o TRANSFERENCIA.';
+  }
+
+  if (medioPago && !MEDIOS_PAGO_VALIDOS.includes(String(medioPago).trim().toUpperCase())) {
+    return 'El medio de pago no es válido. Debe ser FISICO o DIGITAL.';
+  }
+
+  if (origen && !ORIGENES_VALIDOS.includes(String(origen).trim().toUpperCase())) {
+    return 'El origen no es válido. Debe ser CAJA_OPERATIVA, EFECTIVO_GUARDADO o DIGITAL.';
+  }
+
+  return null;
 };
 
 const esMontoDecimalValido = (monto) => {
@@ -74,4 +93,4 @@ const validarDatosCierre = (data) => {
   return null;
 };
 
-module.exports = { validarDatosEgreso, validarDatosCierre };
+module.exports = { validarDatosEgreso, validarDatosCierre, validarFiltrosMovimientos };

@@ -1,14 +1,10 @@
 const { Prisma } = require('@prisma/client');
 const prisma = require('../config/prisma');
+const { obtenerHoyISOArgentina, normalizarInicioDiaUTC } = require('../utils/date.helper');
 
-const normalizarFechaUTC = (valorFecha) => {
-  const soloFecha = String(valorFecha).split('T')[0];
-  const [anio, mes, dia] = soloFecha.split('-').map(Number);
-  return new Date(Date.UTC(anio, mes - 1, dia));
-};
 
 const registrarEgresoService = async (datosEgreso, usuarioId) => {
-  const fechaDate = normalizarFechaUTC(datosEgreso.fecha);
+  const fechaDate = normalizarInicioDiaUTC(datosEgreso.fecha);
   const concepto = datosEgreso.concepto.trim();
   const categoria = datosEgreso.categoria.trim();
   const medioPago = datosEgreso.medioPago.trim().toUpperCase();
@@ -76,22 +72,13 @@ const registrarEgresoService = async (datosEgreso, usuarioId) => {
   return resultado;
 };
 
-const obtenerFechaHoyArgentina = () => {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Argentina/Buenos_Aires',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).format(new Date());
-};
-
 const realizarCierreCajaService = async (fechaInput, usuarioId) => {
   const fechaStr =
     fechaInput && String(fechaInput).trim().length > 0
       ? String(fechaInput).trim()
-      : obtenerFechaHoyArgentina();
+      : obtenerHoyISOArgentina();
 
-  const inicioDiaUTC = normalizarFechaUTC(fechaStr);
+  const inicioDiaUTC = normalizarInicioDiaUTC(fechaStr);
   const finDiaUTC = new Date(inicioDiaUTC.getTime() + 24 * 60 * 60 * 1000);
 
   const resultado = await prisma.$transaction(async (tx) => {
@@ -256,25 +243,24 @@ const consultarMovimientosCajaService = async (filtros = {}) => {
 
   // Si no se mandan fechas, por defecto filtra los movimientos del día de hoy (hora Argentina)
   if (!desde && !hasta) {
-    const hoyStr = obtenerFechaHoyArgentina();
-    const inicioHoy = normalizarFechaUTC(hoyStr);
+    const inicioHoy = normalizarInicioDiaUTC(obtenerHoyISOArgentina());
     const finHoy = new Date(inicioHoy.getTime() + 24 * 60 * 60 * 1000);
     where.fecha = { gte: inicioHoy, lt: finHoy };
   } else {
     where.fecha = {};
     if (desde) {
-      where.fecha.gte = normalizarFechaUTC(String(desde).trim());
+      where.fecha.gte = normalizarInicioDiaUTC(String(desde).trim());
     }
     if (hasta) {
-      const finHasta = normalizarFechaUTC(String(hasta).trim());
+      const finHasta = normalizarInicioDiaUTC(String(hasta).trim());
       where.fecha.lt = new Date(finHasta.getTime() + 24 * 60 * 60 * 1000);
     }
   }
 
-  if (tipo) where.tipo = String(tipo).toUpperCase();
+  if (tipo) where.tipo = String(tipo).trim().toUpperCase();
   if (categoria) where.categoria = String(categoria).trim();
-  if (medioPago) where.medioPago = String(medioPago).toUpperCase();
-  if (origen) where.origen = String(origen).toUpperCase();
+  if (medioPago) where.medioPago = String(medioPago).trim().toUpperCase();
+  if (origen) where.origen = String(origen).trim().toUpperCase();
 
   return prisma.movimientoCaja.findMany({
     where,
