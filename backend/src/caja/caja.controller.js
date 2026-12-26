@@ -1,9 +1,16 @@
-const { validarDatosEgreso, validarDatosCierre, validarFiltrosMovimientos } = require('./caja.validation');
-const { 
-  registrarEgresoService, 
+const {
+  validarDatosEgreso,
+  validarDatosCierre,
+  validarDatosTransferencia, 
+  validarFiltrosMovimientos,
+} = require('./caja.validation');
+const {
+  registrarEgresoService,
+  registrarTransferenciaService,
   realizarCierreCajaService, 
   obtenerSaldosActualesService, 
-  consultarMovimientosCajaService } = require('./caja.service');
+  consultarMovimientosCajaService
+} = require('./caja.service');
 
 const registrarEgreso = async (req, res) => {
   try {
@@ -21,6 +28,27 @@ const registrarEgreso = async (req, res) => {
     });
   } catch (error) {
     console.error("Error al registrar egreso:", error);
+    const status = error.status || 500;
+    return res.status(status).json({ error: error.message || "Error interno del servidor" });
+  }
+};
+
+const registrarTransferencia = async (req, res) => {
+  try {
+    const errorValidacion = validarDatosTransferencia(req.body);
+    if (errorValidacion) {
+      return res.status(400).json({ error: errorValidacion });
+    }
+
+    const usuarioId = req.usuario.id;
+    const resultado = await registrarTransferenciaService(req.body, usuarioId);
+
+    return res.status(201).json({
+      mensaje: "Transferencia interna registrada exitosamente",
+      ...resultado
+    });
+  } catch (error) {
+    console.error("Error al registrar transferencia interna:", error);
     const status = error.status || 500;
     return res.status(status).json({ error: error.message || "Error interno del servidor" });
   }
@@ -77,4 +105,10 @@ const consultarMovimientos = async (req, res) => {
   }
 };
 
-module.exports = { registrarEgreso, realizarCierreCaja,obtenerSaldos,consultarMovimientos};
+module.exports = {
+  registrarEgreso,
+  registrarTransferencia,
+  realizarCierreCaja,
+  obtenerSaldos,
+  consultarMovimientos,
+};

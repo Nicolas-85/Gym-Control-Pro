@@ -2,6 +2,33 @@ const { Prisma } = require('@prisma/client');
 const prisma = require('../config/prisma');
 const { obtenerHoyISOArgentina, normalizarInicioDiaUTC } = require('../utils/date.helper');
 
+const calcularSaldoUbicacion = async (db, ubicacion) => {
+  const [ingresosAgg, transEntrantesAgg, egresosAgg, transSalientesAgg] = await Promise.all([
+    db.movimientoCaja.aggregate({
+      _sum: { monto: true },
+      where: { origen: ubicacion, tipo: 'INGRESO', anulado: false },
+    }),
+    db.movimientoCaja.aggregate({
+      _sum: { monto: true },
+      where: { destino: ubicacion, tipo: 'TRANSFERENCIA', anulado: false },
+    }),
+    db.movimientoCaja.aggregate({
+      _sum: { monto: true },
+      where: { origen: ubicacion, tipo: 'EGRESO', anulado: false },
+    }),
+    db.movimientoCaja.aggregate({
+      _sum: { monto: true },
+      where: { origen: ubicacion, tipo: 'TRANSFERENCIA', anulado: false },
+    }),
+  ]);
+
+  const ingresos = ingresosAgg._sum.monto || new Prisma.Decimal(0);
+  const entrantes = transEntrantesAgg._sum.monto || new Prisma.Decimal(0);
+  const egresos = egresosAgg._sum.monto || new Prisma.Decimal(0);
+  const salientes = transSalientesAgg._sum.monto || new Prisma.Decimal(0);
+
+  return ingresos.plus(entrantes).minus(egresos).minus(salientes);
+};
 
 const registrarEgresoService = async (datosEgreso, usuarioId) => {
   const fechaDate = normalizarInicioDiaUTC(datosEgreso.fecha);
@@ -14,54 +41,39 @@ const registrarEgresoService = async (datosEgreso, usuarioId) => {
     datosEgreso.numeroComprobante && datosEgreso.numeroComprobante.trim().length > 0
       ? datosEgreso.numeroComprobante.trim()
       : null;
-
-  const resultado = await prisma.$transaction(async (tx) => {
-    // Paso 1 — Calcular saldo actual del origen elegido (solo movimientos no anulados)
-    const consultaIngresos = await tx.movimientoCaja.aggregate({
-      _sum: { monto: true },
-      where: {
-        origen,
-        tipo: 'INGRESO',
-        anulado: false
-      }
+  
+      const resultado = await prisma.$transaction(async (tx) => {
+    const cierreExistente = await tx.cierreCaja.findUnique({
+      where: { fecha: fechaDate }
     });
 
-    const consultaEgresos = await tx.movimientoCaja.aggregate({
-      _sum: { monto: true },
-      where: {
-        origen,
-        tipo: 'EGRESO',
-        anulado: false
-      }
-    });
+    if (cierreExistente) {
+      const error = new Error("No se puede registrar una transferencia en una fecha cuya caja ya fue cerrada.");
+      error.status = 400;
+      throw error;
+    }
 
-    const totalIngresos = consultaIngresos._sum.monto || new Prisma.Decimal(0);
-    const totalEgresos = consultaEgresos._sum.monto || new Prisma.Decimal(0);
-    const saldoDisponible = totalIngresos.minus(totalEgresos);
+    const saldoOrigen = await calcularSaldoUbicacion(tx, origen);
 
-    // Paso 2 — Validar saldo suficiente
-    if (montoDecimal.greaterThan(saldoDisponible)) {
+    if (montoDecimal.greaterThan(saldoOrigen)) {
       const error = new Error("Saldo insuficiente en el origen seleccionado.");
       error.status = 400;
       throw error;
     }
 
-    // Paso 3 — Crear el egreso
-    const nuevoEgreso = await tx.movimientoCaja.create({
+    const movimiento = await tx.movimientoCaja.create({
       data: {
-        tipo: 'EGRESO',
+        tipo: 'TRANSFERENCIA',
         fecha: fechaDate,
         monto: montoDecimal,
         medioPago,
         concepto,
-        categoria,
         origen,
-        numeroComprobante,
+        destino,
         anulado: false,
         usuarioId
       }
     });
-
     return {
       egreso: nuevoEgreso,
       saldoAnterior: saldoDisponible.toFixed(2),
@@ -147,43 +159,24 @@ const realizarCierreCajaService = async (fechaInput, usuarioId) => {
       const egr = egresosAgg._sum.monto || new Prisma.Decimal(0);
       return ing.minus(egr);
     };
-
     const [saldoCajaOperativa, saldoEfectivoGuardado, saldoDigital] = await Promise.all([
-      calcularSaldoOrigen('CAJA_OPERATIVA'),
-      calcularSaldoOrigen('EFECTIVO_GUARDADO'),
-      calcularSaldoOrigen('DIGITAL')
+      calcularSaldoUbicacion(tx, 'CAJA_OPERATIVA'),
+      calcularSaldoUbicacion(tx, 'EFECTIVO_GUARDADO'),
+      calcularSaldoUbicacion(tx, 'DIGITAL')
     ]);
 
-    // Paso 4 — Guardar el cierre y sellar los movimientos del día
-    const nuevoCierre = await tx.cierreCaja.create({
-      data: {
-        fecha: inicioDiaUTC,
-        usuarioId,
-        totalIngresos,
-        totalEgresos,
-        resultadoNeto,
-        saldoCajaOperativa,
-        saldoEfectivoGuardado,
-        saldoDigital
-      }
-    });
-
-    const idsMovimientos = movimientosDelDia.map((m) => m.id);
-
-    if (idsMovimientos.length > 0) {
-      await tx.movimientoCaja.updateMany({
-        where: {
-          id: { in: idsMovimientos }
-        },
-        data: {
-          cierreId: nuevoCierre.id
-        }
-      });
-    }
+    const totalGeneral = saldoCajaOperativa
+      .plus(saldoEfectivoGuardado)
+      .plus(saldoDigital);
 
     return {
-      cierre: nuevoCierre,
-      movimientosSellados: idsMovimientos.length
+      movimiento,
+      saldos: {
+        saldoCajaOperativa: saldoCajaOperativa.toFixed(2),
+        saldoEfectivoGuardado: saldoEfectivoGuardado.toFixed(2),
+        saldoDigital: saldoDigital.toFixed(2),
+        totalGeneral: totalGeneral.toFixed(2)
+      }
     };
   });
 
@@ -191,38 +184,10 @@ const realizarCierreCajaService = async (fechaInput, usuarioId) => {
 };
 
 const obtenerSaldosActualesService = async () => {
-  const calcularSaldoUbicacion = async (ubicacion) => {
-    const [ingresosAgg, transEntrantesAgg, egresosAgg, transSalientesAgg] = await Promise.all([
-      prisma.movimientoCaja.aggregate({
-        _sum: { monto: true },
-        where: { origen: ubicacion, tipo: 'INGRESO', anulado: false },
-      }),
-      prisma.movimientoCaja.aggregate({
-        _sum: { monto: true },
-        where: { destino: ubicacion, tipo: 'TRANSFERENCIA', anulado: false },
-      }),
-      prisma.movimientoCaja.aggregate({
-        _sum: { monto: true },
-        where: { origen: ubicacion, tipo: 'EGRESO', anulado: false },
-      }),
-      prisma.movimientoCaja.aggregate({
-        _sum: { monto: true },
-        where: { origen: ubicacion, tipo: 'TRANSFERENCIA', anulado: false },
-      }),
-    ]);
-
-    const ingresos = ingresosAgg._sum.monto || new Prisma.Decimal(0);
-    const entrantes = transEntrantesAgg._sum.monto || new Prisma.Decimal(0);
-    const egresos = egresosAgg._sum.monto || new Prisma.Decimal(0);
-    const salientes = transSalientesAgg._sum.monto || new Prisma.Decimal(0);
-
-    return ingresos.plus(entrantes).minus(egresos).minus(salientes);
-  };
-
   const [saldoCajaOperativaDec, saldoEfectivoGuardadoDec, saldoDigitalDec] = await Promise.all([
-    calcularSaldoUbicacion('CAJA_OPERATIVA'),
-    calcularSaldoUbicacion('EFECTIVO_GUARDADO'),
-    calcularSaldoUbicacion('DIGITAL'),
+    calcularSaldoUbicacion(prisma, 'CAJA_OPERATIVA'),
+    calcularSaldoUbicacion(prisma, 'EFECTIVO_GUARDADO'),
+    calcularSaldoUbicacion(prisma, 'DIGITAL'),
   ]);
 
   const totalFisicoDec = saldoCajaOperativaDec.plus(saldoEfectivoGuardadoDec);
@@ -267,4 +232,77 @@ const consultarMovimientosCajaService = async (filtros = {}) => {
     orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
   });
 };
-module.exports = {registrarEgresoService, realizarCierreCajaService, obtenerSaldosActualesService, consultarMovimientosCajaService,};
+
+const registrarTransferenciaService = async (datosTransferencia, usuarioId) => {
+  const fechaDate = normalizarInicioDiaUTC(datosTransferencia.fecha);
+  const montoDecimal = new Prisma.Decimal(String(datosTransferencia.monto).trim());
+  const origen = datosTransferencia.origen.trim().toUpperCase();
+  const destino = datosTransferencia.destino.trim().toUpperCase();
+  const concepto = datosTransferencia.concepto.trim();
+
+  const medioPago = origen === 'DIGITAL' || destino === 'DIGITAL' ? 'DIGITAL' : 'FISICO';
+
+  const resultado = await prisma.$transaction(async (tx) => {
+    const cierreExistente = await tx.cierreCaja.findUnique({
+      where: { fecha: fechaDate },
+    });
+
+    if (cierreExistente) {
+      const error = new Error('No se puede registrar una transferencia en una fecha cuya caja ya fue cerrada.');
+      error.status = 400;
+      throw error;
+    }
+
+    const saldoOrigen = await calcularSaldoUbicacion(tx, origen);
+
+    if (montoDecimal.greaterThan(saldoOrigen)) {
+      const error = new Error('Saldo insuficiente en el origen seleccionado.');
+      error.status = 400;
+      throw error;
+    }
+
+    const movimiento = await tx.movimientoCaja.create({
+      data: {
+        tipo: 'TRANSFERENCIA',
+        fecha: fechaDate,
+        monto: montoDecimal,
+        medioPago,
+        concepto,
+        origen,
+        destino,
+        anulado: false,
+        usuarioId,
+      },
+    });
+
+    const [saldoCajaOperativa, saldoEfectivoGuardado, saldoDigital] = await Promise.all([
+      calcularSaldoUbicacion(tx, 'CAJA_OPERATIVA'),
+      calcularSaldoUbicacion(tx, 'EFECTIVO_GUARDADO'),
+      calcularSaldoUbicacion(tx, 'DIGITAL'),
+    ]);
+
+    const totalGeneral = saldoCajaOperativa
+      .plus(saldoEfectivoGuardado)
+      .plus(saldoDigital);
+
+    return {
+      movimiento,
+      saldos: {
+        saldoCajaOperativa: saldoCajaOperativa.toFixed(2),
+        saldoEfectivoGuardado: saldoEfectivoGuardado.toFixed(2),
+        saldoDigital: saldoDigital.toFixed(2),
+        totalGeneral: totalGeneral.toFixed(2),
+      },
+    };
+  });
+
+  return resultado;
+};
+
+module.exports = {
+  registrarEgresoService,
+  realizarCierreCajaService,
+  obtenerSaldosActualesService,
+  consultarMovimientosCajaService,
+  registrarTransferenciaService,
+};
