@@ -1,10 +1,22 @@
 const { esFechaValidaISO } = require('../utils/date.helper');
 
+const TIPOS_REPORTE_VALIDOS = ['socios', 'pagos', 'caja', 'asistencias'];
 const ESTADOS_SOCIO_VALIDOS = ['ACTIVO', 'INACTIVO'];
 const ESTADOS_CUOTA_VALIDOS = ['VIGENTE', 'PROXIMO_A_VENCER', 'VENCIDO'];
 const TIPOS_MOVIMIENTO_VALIDOS = ['INGRESO', 'EGRESO', 'TRANSFERENCIA'];
 const MEDIOS_PAGO_VALIDOS = ['FISICO', 'DIGITAL'];
 const ESTADOS_PAGO_VALIDOS = ['VALIDO', 'ANULADO'];
+
+const validarTipoReporteExportar = (tipo) => {
+  if (!tipo || typeof tipo !== 'string') {
+    return "El tipo de reporte es obligatorio (socios, pagos, caja o asistencias).";
+  }
+  const tipoNorm = tipo.trim().toLowerCase();
+  if (!TIPOS_REPORTE_VALIDOS.includes(tipoNorm)) {
+    return "Tipo de reporte inválido. Valores permitidos: socios, pagos, caja, asistencias.";
+  }
+  return null;
+};
 
 const validarFiltrosReporteSocios = (query) => {
   const { estado, estadoCuota } = query || {};
@@ -113,4 +125,62 @@ const validarFiltrosReportePagos = (query) => {
   return null;
 };
 
-module.exports = { validarFiltrosReporteSocios, validarFiltrosReporteCaja, validarFiltrosReportePagos };
+const validarFiltrosReporteAsistencias = (query) => {
+  const { desde, hasta, socioId, documento, estado, estadoCuota } = query || {};
+
+  if (desde !== undefined && String(desde).trim() !== '') {
+    if (!esFechaValidaISO(String(desde).trim())) {
+      return "La fecha 'desde' no es válida. Debe tener formato AAAA-MM-DD.";
+    }
+  }
+
+  if (hasta !== undefined && String(hasta).trim() !== '') {
+    if (!esFechaValidaISO(String(hasta).trim())) {
+      return "La fecha 'hasta' no es válida. Debe tener formato AAAA-MM-DD.";
+    }
+  }
+
+  if (
+    desde !== undefined && String(desde).trim() !== '' &&
+    hasta !== undefined && String(hasta).trim() !== ''
+  ) {
+    if (String(desde).trim() > String(hasta).trim()) {
+      return "La fecha 'desde' no puede ser posterior a la fecha 'hasta'.";
+    }
+  }
+
+  if (socioId !== undefined && String(socioId).trim() !== '') {
+    const socioIdNum = Number(socioId);
+    if (!Number.isInteger(socioIdNum) || socioIdNum <= 0) {
+      return 'El ID del socio debe ser un número entero positivo.';
+    }
+  }
+
+  if (documento !== undefined && typeof documento !== 'string') {
+    return 'El documento del socio debe ser una cadena de texto.';
+  }
+
+  if (estado !== undefined && String(estado).trim() !== '') {
+    const estadoNorm = String(estado).trim().toUpperCase();
+    if (!ESTADOS_SOCIO_VALIDOS.includes(estadoNorm)) {
+      return 'El estado del socio debe ser ACTIVO o INACTIVO.';
+    }
+  }
+
+  if (estadoCuota !== undefined && String(estadoCuota).trim() !== '') {
+    const estadoCuotaNorm = String(estadoCuota).trim().toUpperCase();
+    if (!ESTADOS_CUOTA_VALIDOS.includes(estadoCuotaNorm)) {
+      return 'El estado de cuota debe ser VIGENTE, PROXIMO_A_VENCER o VENCIDO.';
+    }
+  }
+
+  return null;
+};
+
+module.exports = {
+  validarTipoReporteExportar,
+  validarFiltrosReporteSocios,
+  validarFiltrosReporteCaja,
+  validarFiltrosReportePagos,
+  validarFiltrosReporteAsistencias
+};
