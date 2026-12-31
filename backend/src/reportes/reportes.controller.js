@@ -10,7 +10,8 @@ const {
   generarReporteSociosService,
   generarReporteCajaService,
   generarReportePagosService,
-  exportarReporteCSVService
+  exportarReporteCSVService, 
+  generarReporteAsistenciasService
 } = require('./reportes.service');
 
 const obtenerReporteSocios = async (req, res) => {
@@ -98,9 +99,26 @@ const exportarReporte = async (req, res) => {
   }
 };
 
+const obtenerReporteAsistencias = async (req, res) => {
+  try {
+    const errorValidacion = validarFiltrosReporteAsistencias(req.query);
+    if (errorValidacion) {
+      return res.status(400).json({ error: errorValidacion });
+    }
+
+    const reporte = await generarReporteAsistenciasService(req.query);
+    return res.status(200).json(reporte);
+  } catch (error) {
+    console.error('Error al generar reporte de asistencias:', error);
+    const status = error.status || 500;
+    return res.status(status).json({ error: error.message || 'Error interno del servidor' });
+  }
+};
+
 module.exports = {
   obtenerReporteSocios,
   obtenerReporteCaja,
   obtenerReportePagos,
-  exportarReporte
+  exportarReporte, 
+  obtenerReporteAsistencias
 };
