@@ -1,17 +1,36 @@
+const TIPOS_VALIDOS = ['INGRESO', 'EGRESO', 'TRANSFERENCIA'];
 const MEDIOS_PAGO_VALIDOS = ['FISICO', 'DIGITAL'];
 const ORIGENES_VALIDOS = ['CAJA_OPERATIVA', 'EFECTIVO_GUARDADO', 'DIGITAL'];
+const {esFechaValidaISO} = require('../utils/date.helper');
 
-const esFechaValidaISO = (fechaStr) => {
-  if (typeof fechaStr !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) {
-    return false;
+const validarFiltrosMovimientos = (query = {}) => {
+  const { desde, hasta, tipo, medioPago, origen } = query;
+
+  if (desde && !esFechaValidaISO(String(desde).trim())) {
+    return "La fecha 'desde' no es válida. Debe tener formato AAAA-MM-DD.";
   }
-  const [anio, mes, dia] = fechaStr.split('-').map(Number);
-  const fecha = new Date(Date.UTC(anio, mes - 1, dia));
-  return (
-    fecha.getUTCFullYear() === anio &&
-    fecha.getUTCMonth() === mes - 1 &&
-    fecha.getUTCDate() === dia
-  );
+
+  if (hasta && !esFechaValidaISO(String(hasta).trim())) {
+    return "La fecha 'hasta' no es válida. Debe tener formato AAAA-MM-DD.";
+  }
+
+  if (desde && hasta && String(desde).trim() > String(hasta).trim()) {
+    return "La fecha 'desde' no puede ser posterior a la fecha 'hasta'.";
+  }
+
+  if (tipo && !TIPOS_VALIDOS.includes(String(tipo).trim().toUpperCase())) {
+    return 'El tipo de movimiento no es válido. Debe ser INGRESO, EGRESO o TRANSFERENCIA.';
+  }
+
+  if (medioPago && !MEDIOS_PAGO_VALIDOS.includes(String(medioPago).trim().toUpperCase())) {
+    return 'El medio de pago no es válido. Debe ser FISICO o DIGITAL.';
+  }
+
+  if (origen && !ORIGENES_VALIDOS.includes(String(origen).trim().toUpperCase())) {
+    return 'El origen no es válido. Debe ser CAJA_OPERATIVA, EFECTIVO_GUARDADO o DIGITAL.';
+  }
+
+  return null;
 };
 
 const esMontoDecimalValido = (monto) => {
@@ -102,8 +121,40 @@ const validarQueryCierreMensual = (query) => {
   return null;
 };
 
+const validarDatosTransferencia = (data) => {
+  const { fecha, monto, origen, destino, concepto } = data || {};
+
+  if (!esFechaValidaISO(fecha)) {
+    return "La fecha es obligatoria, debe ser correcta y tener un formato válido (AAAA-MM-DD).";
+  }
+
+  if (!esMontoDecimalValido(monto)) {
+    return "El monto es obligatorio y debe ser un número mayor a 0 con hasta 2 decimales.";
+  }
+
+  if (!origen || typeof origen !== 'string' || !ORIGENES_VALIDOS.includes(origen.trim().toUpperCase())) {
+    return "Debe seleccionar un origen válido (CAJA_OPERATIVA, EFECTIVO_GUARDADO o DIGITAL).";
+  }
+
+  if (!destino || typeof destino !== 'string' || !ORIGENES_VALIDOS.includes(destino.trim().toUpperCase())) {
+    return "Debe seleccionar un destino válido (CAJA_OPERATIVA, EFECTIVO_GUARDADO o DIGITAL).";
+  }
+
+  if (!concepto || typeof concepto !== 'string' || concepto.trim().length === 0) {
+    return "El concepto de la transferencia es obligatorio.";
+  }
+
+  if (origen.trim().toUpperCase() === destino.trim().toUpperCase()) {
+    return "El origen y el destino de la transferencia deben ser distintos.";
+  }
+
+  return null;
+};
+
 module.exports = {
   validarDatosEgreso,
   validarDatosCierre,
-  validarQueryCierreMensual
+  validarDatosTransferencia,
+  validarFiltrosMovimientos,
+  validarQueryCierreMensual,
 };
