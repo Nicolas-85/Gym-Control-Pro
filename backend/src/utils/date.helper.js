@@ -96,11 +96,17 @@ const parsearFechaUTC = (fechaStr) => {
   return new Date(Date.UTC(anio, mes - 1, dia));
 };
 
+const obtenerAnioMesActualArgentina = () => {
+const [anio, mes] = obtenerHoyISOArgentina().split('-').map(Number);
+  return { anio, mes };
+};
+
 module.exports = { 
   calcularEstadoCuota, 
   calcularEstadoApto,
   obtenerHoyISOArgentina,
   esFechaValidaISO,
   parsearFechaUTC, 
-  normalizarInicioDiaUTC
+  normalizarInicioDiaUTC,
+  obtenerAnioMesActualArgentina
  };

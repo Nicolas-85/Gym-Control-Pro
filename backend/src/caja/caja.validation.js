@@ -93,6 +93,34 @@ const validarDatosCierre = (data) => {
   return null;
 };
 
+const validarQueryCierreMensual = (query) => {
+  const { anio, mes } = query || {};
+
+  if (anio !== undefined && String(anio).trim() !== '') {
+    const anioStr = String(anio).trim();
+    if (!/^\d{4}$/.test(anioStr)) {
+      return "El año debe ser un número entero de 4 dígitos (ej. 2026).";
+    }
+    const anioNum = Number(anioStr);
+    if (anioNum < 2000 || anioNum > 2100) {
+      return "El año ingresado está fuera de un rango válido.";
+    }
+  }
+
+  if (mes !== undefined && String(mes).trim() !== '') {
+    const mesStr = String(mes).trim();
+    if (!/^\d{1,2}$/.test(mesStr)) {
+      return "El mes debe ser un número entero entre 1 y 12.";
+    }
+    const mesNum = Number(mesStr);
+    if (mesNum < 1 || mesNum > 12) {
+      return "El mes debe estar entre 1 y 12.";
+    }
+  }
+
+  return null;
+};
+
 const validarDatosTransferencia = (data) => {
   const { fecha, monto, origen, destino, concepto } = data || {};
 
@@ -126,6 +154,7 @@ const validarDatosTransferencia = (data) => {
 module.exports = {
   validarDatosEgreso,
   validarDatosCierre,
-  validarDatosTransferencia, 
-  validarFiltrosMovimientos
+  validarDatosTransferencia,
+  validarFiltrosMovimientos,
+  validarQueryCierreMensual,
 };

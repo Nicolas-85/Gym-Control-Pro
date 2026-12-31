@@ -1,15 +1,17 @@
 const {
   validarDatosEgreso,
   validarDatosCierre,
-  validarDatosTransferencia, 
+  validarDatosTransferencia,
   validarFiltrosMovimientos,
+  validarQueryCierreMensual,
 } = require('./caja.validation');
 const {
   registrarEgresoService,
   registrarTransferenciaService,
-  realizarCierreCajaService, 
-  obtenerSaldosActualesService, 
-  consultarMovimientosCajaService
+  realizarCierreCajaService,
+  obtenerSaldosActualesService,
+  consultarMovimientosCajaService,
+  obtenerCierreMensualService,
 } = require('./caja.service');
 
 const registrarEgreso = async (req, res) => {
@@ -80,6 +82,24 @@ const realizarCierreCaja = async (req, res) => {
   }
 };
 
+const obtenerCierreMensual = async (req, res) => {
+  try {
+    const errorValidacion = validarQueryCierreMensual(req.query);
+    if (errorValidacion) {
+      return res.status(400).json({ error: errorValidacion });
+    }
+
+    const { anio, mes } = req.query;
+    const resultado = await obtenerCierreMensualService(anio, mes);
+
+    return res.status(200).json(resultado);
+  } catch (error) {
+    console.error('Error al obtener cierre mensual de caja:', error);
+    const status = error.status || 500;
+    return res.status(status).json({ error: error.message || 'Error interno del servidor' });
+  }
+};
+
 const obtenerSaldos = async (req, res) => {
   try {
     const saldos = await obtenerSaldosActualesService();
@@ -111,4 +131,5 @@ module.exports = {
   realizarCierreCaja,
   obtenerSaldos,
   consultarMovimientos,
+  obtenerCierreMensual,
 };
