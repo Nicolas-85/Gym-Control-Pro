@@ -208,13 +208,13 @@ const generarReporteAsistenciasService = async (filtros) => {
     where.fechaHora = {};
 
     if (desde !== undefined && String(desde).trim() !== '') {
-      where.fechaPago.gte = normalizarInicioDiaUTC(String(desde));
+      where.fechaHora.gte = normalizarInicioDiaUTC(String(desde));
     }
 
     if (hasta !== undefined && String(hasta).trim() !== '') {
       const finHastaUTC = normalizarInicioDiaUTC(String(hasta));
       finHastaUTC.setUTCHours(23, 59, 59, 999);
-      where.fechaPago.lte = finHastaUTC;
+      where.fechaHora.lte = finHastaUTC;
     }
   }
 
@@ -262,10 +262,37 @@ const generarReporteAsistenciasService = async (filtros) => {
     ]
   });
 
-  return {
-    asistencias,
-    totalAsistencias: asistencias.length
-  };
+  const resumen = asistencias.reduce(
+      (acc, item) => {
+        acc.totalAsistencias += 1;
+
+        if (item.estadoSocioAlIngresar === 'INACTIVO') {
+          acc.conSocioInactivo += 1;
+        }
+
+        if (item.estadoCuotaAlIngresar === 'VIGENTE') {
+          acc.conCuotaVigente += 1;
+        } else if (item.estadoCuotaAlIngresar === 'PROXIMO_A_VENCER') {
+          acc.conCuotaProximaAVencer += 1;
+        } else if (item.estadoCuotaAlIngresar === 'VENCIDO') {
+          acc.conCuotaVencida += 1;
+        }
+
+        return acc;
+      },
+      {
+        totalAsistencias: 0,
+        conCuotaVigente: 0,
+        conCuotaProximaAVencer: 0,
+        conCuotaVencida: 0,
+        conSocioInactivo: 0
+      }
+    );
+
+    return {
+      asistencias,
+      resumen
+    };
 };
 
 const escaparCeldaCSV = (valor) => {
@@ -463,6 +490,8 @@ const exportarReporteCSVService = async (tipoReporte, filtros) => {
     filename
   };
 };
+
+
 
 module.exports = {
   generarReporteSociosService,
