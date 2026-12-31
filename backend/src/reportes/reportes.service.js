@@ -1,6 +1,6 @@
 const { Prisma } = require('@prisma/client');
 const prisma = require('../config/prisma');
-const { calcularEstadoCuota, normalizarInicioDiaUTC } = require('../utils/date.helper');
+const { calcularEstadoCuota, normalizarInicioDiaUTC, obtenerHoyISOArgentina } = require('../utils/date.helper');
 
 const generarReporteSociosService = async (filtros) => {
   const { estado, estadoCuota } = filtros || {};
@@ -120,13 +120,13 @@ const generarReportePagosService = async (filtros) => {
     where.fechaPago = {};
 
     if (desde !== undefined && String(desde).trim() !== '') {
-      const [anio, mes, dia] = String(desde).trim().split('-').map(Number);
-      where.fechaPago.gte = new Date(Date.UTC(anio, mes - 1, dia, 0, 0, 0, 0));
+      where.fechaPago.gte = normalizarInicioDiaUTC(String(desde));
     }
 
     if (hasta !== undefined && String(hasta).trim() !== '') {
-      const [anio, mes, dia] = String(hasta).trim().split('-').map(Number);
-      where.fechaPago.lte = new Date(Date.UTC(anio, mes - 1, dia, 23, 59, 59, 999));
+      const finHastaUTC = normalizarInicioDiaUTC(String(hasta));
+      finHastaUTC.setUTCHours(23, 59, 59, 999);
+      where.fechaPago.lte = finHastaUTC;
     }
   }
 
@@ -208,13 +208,13 @@ const generarReporteAsistenciasService = async (filtros) => {
     where.fechaHora = {};
 
     if (desde !== undefined && String(desde).trim() !== '') {
-      const [anio, mes, dia] = String(desde).trim().split('-').map(Number);
-      where.fechaHora.gte = new Date(Date.UTC(anio, mes - 1, dia, 0, 0, 0, 0));
+      where.fechaPago.gte = normalizarInicioDiaUTC(String(desde));
     }
 
     if (hasta !== undefined && String(hasta).trim() !== '') {
-      const [anio, mes, dia] = String(hasta).trim().split('-').map(Number);
-      where.fechaHora.lte = new Date(Date.UTC(anio, mes - 1, dia, 23, 59, 59, 999));
+      const finHastaUTC = normalizarInicioDiaUTC(String(hasta));
+      finHastaUTC.setUTCHours(23, 59, 59, 999);
+      where.fechaPago.lte = finHastaUTC;
     }
   }
 
@@ -303,15 +303,6 @@ const formatearFechaHoraArgentina = (fecha = new Date()) => {
   }).format(d);
 };
 
-const obtenerFechaArchivoArgentina = () => {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Argentina/Buenos_Aires',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).format(new Date());
-};
-
 const construirResumenFiltrosAplicados = (filtros) => {
   const clavesPermitidas = [
     'desde',
@@ -337,7 +328,7 @@ const construirResumenFiltrosAplicados = (filtros) => {
 
 const exportarReporteCSVService = async (tipoReporte, filtros) => {
   const tipoNorm = tipoReporte.trim().toLowerCase();
-  const fechaArchivo = obtenerFechaArchivoArgentina();
+  const fechaArchivo = obtenerHoyISOArgentina();
   const fechaGeneracion = formatearFechaHoraArgentina(new Date());
   const filtrosTexto = construirResumenFiltrosAplicados(filtros);
 
